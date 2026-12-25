@@ -86,9 +86,9 @@ export async function connect(id) {
 }
 
 /** Testnet only: a key kept in this browser, so anyone can try Lenora. */
-export function connectPractice() {
+export function connectPractice({ fresh = false } = {}) {
   if (!isTest) throw new Error('Demo wallets only exist on testnet.')
-  const secret = localStorage.getItem(PRACTICE) ?? Keypair.random().secret()
+  const secret = (!fresh && localStorage.getItem(PRACTICE)) || Keypair.random().secret()
   localStorage.setItem(PRACTICE, secret)
   remember({ id: 'practice' })
   return practiceSigner(secret)

@@ -15,7 +15,7 @@ function Compare() {
   const { ordinary, lenora } = result
   const col = (title, paid, steps) => (
     <article><h3>{title}</h3><p className="huge">{usd(paid)}</p><p>reached the lender</p>
-      <ol>{steps.map(([t, hash]) => <li key={t}>{t}{hash && <TxLink test hash={hash}>View</TxLink>}</li>)}</ol></article>
+      <ol>{steps.map(([t, hash]) => <li key={t}>{t}{hash && <TxLink test hash={hash} />}</li>)}</ol></article>
   )
   return (
     <section className="versus light">

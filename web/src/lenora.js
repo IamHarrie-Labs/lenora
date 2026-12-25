@@ -1,6 +1,6 @@
 // The Lenora loan story, one function per step.
 import {
-  addr, call, i128, idOf, invokeOp, newWallet, read, submit, submitRefused,
+  addr, call, fund, i128, idOf, invokeOp, newWallet, read, submit, submitRefused,
   submitTransferAnyway, u32, u64,
 } from './chain.js'
 import { network } from './network.js'
@@ -63,19 +63,36 @@ export const repay = (borrower, loan) => call(borrower, ids.lenora, 'repay', idO
 export const settle = (anyone, loan) =>
   submit(anyone, invokeOp(ids.lenora, 'settle', [idOf(loan)]), { spareWriteBytes: 1_000 })
 
+const TOO_EARLY = 13
+/** Close an overdue loan. The ledger's clock runs a few seconds behind ours, so give it time to catch up. */
+export async function settleWhenDue(anyone, loan) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await settle(anyone, loan) } catch (e) {
+      if (e.code !== TOO_EARLY || attempt === 10) throw e
+      await new Promise((r) => setTimeout(r, 2_000))
+    }
+  }
+}
+
 export const deliver = (anyone, loan) => call(anyone, ids.lenora, 'deliver', idOf(loan))
 export const unlock = (anyone, loan) => call(anyone, ids.lenora, 'unlock', idOf(loan))
 export const cancelOffer = (lender, offer) => call(lender, ids.lenora, 'cancel_offer', idOf(offer))
 export const cancelBid = (buyer, bid) => call(buyer, ids.lenora, 'cancel_bid', idOf(bid))
 export const withdraw = (who) => call(who, ids.lenora, 'withdraw', addr(who.publicKey()))
 
-/** Testnet only: approve this wallet with the test fund and hand it 1,000 shares and $100. */
-export async function getTestFunds(key, onStep = () => {}) {
-  const me = addr(key.publicKey())
-  onStep('Adding $100')
-  await call(key, ids.dollar, 'drip', me, i128(100n * ONE))
-  onStep('Adding 1,000 shares')
-  return call(key, ids.faucet, 'join', me)
+/**
+ * Testnet only: open this account, approve it with the test fund and hand it
+ * 1,000 shares and $1,000. Throwaway helpers send everything at once, so the
+ * person setting up has nothing to sign.
+ */
+export async function getTestFunds(who, { isNew }) {
+  const me = addr(who)
+  const [joined] = await Promise.all([
+    newWallet().then((helper) => call(helper, ids.faucet, 'join', me)),
+    newWallet().then((helper) => call(helper, ids.dollar, 'drip', me, i128(1_000n * ONE))),
+    isNew && fund(who),
+  ])
+  return joined
 }
 export const getTestDollars = (key, amount) => call(key, ids.dollar, 'drip', addr(key.publicKey()), i128(amount))
 

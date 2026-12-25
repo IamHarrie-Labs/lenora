@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { isLive, isTest, network } from './network.js'
 import { Stage } from './Stage.jsx'
 import { explain } from './terms.js'
-import { Mark } from './ui.jsx'
+import { Icon, Mark } from './ui.jsx'
 import { connect, connectPractice, listWallets } from './wallets.js'
 
 /** The door to the app. The shell stays shut until a wallet is connected. */
@@ -39,7 +39,7 @@ export function Gate({ onEnter }) {
           {isLive && <ul>{(wallets ?? []).map((w) => (
             <li key={w.id}>{w.found
               ? <button type="button" disabled={Boolean(busy)} onClick={() => enter(w.id, () => connect(w.id))}><b>{w.name}</b><small>{busy === w.id ? 'Check your wallet' : w.note}</small></button>
-              : <a href={w.site} target="_blank" rel="noreferrer"><b>{w.name}</b><small>Not installed. Get it</small></a>}
+              : <a href={w.site} target="_blank" rel="noreferrer"><b>{w.name}</b><small>Not installed <Icon name="out" size={16} /></small></a>}
             </li>))}
             {!wallets && <li className="wait">Looking for wallets</li>}
           </ul>}

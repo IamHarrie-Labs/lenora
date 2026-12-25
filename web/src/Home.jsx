@@ -130,7 +130,7 @@ const SLIPS = [
     rows: [['Shares you lock', '600'], ['You borrow', '$550.00'], ['Buyer’s fee', '$2.94']], key: ['You receive', '$547.06'], after: ['You repay', '$555.50'] },
   { who: 'Lend', href: '/app/lend', line: 'You earn fixed interest, and the cash to repay you is already set aside.', cta: 'Lend',
     rows: [['You lend', '$550.00'], ['Interest', '1%'], ['Cash behind you', '$588.00']], key: ['You get back', '$555.50'], after: ['You earn', '$5.50'] },
-  { who: 'Buy', href: '/app/back', line: 'You promise a price for the shares, and you’re paid for making it.', cta: 'Buy',
+  { who: 'Buy', href: '/app/buy', line: 'You promise a price for the shares, and you’re paid for making it.', cta: 'Buy',
     rows: [['Cash you lock', '$588.00'], ['Your price', '$0.98 a share'], ['Shares covered', '600']], key: ['Your fee', '$2.94'], after: ['If they repay', 'Your cash is freed'] },
 ]
 const HOLD = 5200

@@ -11,6 +11,17 @@ npm run demo
 
 Node 22 or newer is all you need. The command opens three new loans on Stellar testnet, plus one with an ordinary lender to compare, checks every balance and prints a link for every transaction. To use the app, open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and choose the demo wallet. The side-by-side comparison is on the [proof page](https://uselenora.vercel.app/proof).
 
+### Or in the browser, in about two minutes
+
+There is nothing to install or sign up for.
+
+1. Open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and choose the demo wallet. It fills itself with 1,000 test shares and 1,000 test dollars in about ten seconds.
+2. **Portfolio:** press the borrow button. The dollars arrive and the shares lock in the same wallet. Then repay, and they unlock.
+3. **Lend:** post an offer, then press **Try a borrower** and **Repay as the borrower**, and collect your money with its interest.
+4. **Buy:** lock cash, then press **Try a borrower**. That loan lasts five minutes. Let it lapse, close it, and the shares are yours at your price.
+
+The borrower in steps 3 and 4 is a stand-in wallet that your own browser runs ([`stand-in.js`](web/src/stand-in.js)). Its loans are real testnet transactions, and **Activity** links to each one.
+
 ## Claims and proof
 
 These transactions come from one run of `npm run demo` on 25 December 2026. Your run will produce its own.

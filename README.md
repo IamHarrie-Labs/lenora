@@ -29,6 +29,7 @@ To use it yourself, open [uselenora.vercel.app/app](https://uselenora.vercel.app
 - **Borrow** against 1,000 free test shares, and repay or let the deadline pass
 - **Lend** at your own rate and length
 - **Buy**: lock cash at a fixed price per share, for a fee
+- press **Try a borrower** on your own offer or bid. A stand-in borrower, run by your browser, opens a real testnet loan against it, so you can see the lender's or buyer's side alone
 - see your **activity**, with a link to every transaction
 
 The [proof page](https://uselenora.vercel.app/proof) runs the same missed loan twice: the ordinary lender gets nothing, and the Lenora lender is paid in full.

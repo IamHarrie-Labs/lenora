@@ -11,7 +11,7 @@ import { Mark } from './ui.jsx'
 const App = lazy(() => import('./App.jsx'))
 
 const PAGES = { '/': [Home, 'Lenora: borrow without letting go'], '/proof': [Proof, 'Proof · Lenora'], '/docs': [Docs, 'Docs · Lenora'], '/safety': [Safety, 'Safety · Lenora'], '/risks': [Safety, 'Safety · Lenora'] }
-const APP = { '/app': 'Portfolio', '/app/lend': 'Lend', '/app/back': 'Buy', '/app/activity': 'Activity' }
+const APP = { '/app': 'Portfolio', '/app/lend': 'Lend', '/app/buy': 'Buy', '/app/back': 'Buy', '/app/activity': 'Activity', '/app/profile': 'Profile' }
 const here = () => location.pathname.replace(/\/+$/, '') || '/'
 
 function Site({ path, children }) {

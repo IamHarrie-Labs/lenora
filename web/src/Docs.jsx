@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { contractUrl } from './chain.js'
 import { ids } from './lenora.js'
+import { Copy } from './ui.jsx'
 import { isTest, networkName } from './network.js'
 
 const Steps = ({ items }) => <ol className="steps">{items.map(([t, d]) => <li key={t}><b>{t}</b><p>{d}</p></li>)}</ol>
@@ -14,7 +15,7 @@ export const CONTRACTS = [
   ['dollar', isTest ? 'Dollar' : 'USDC', 'The money loans are paid in'],
   ['ordinary', 'Ordinary loan', 'Used only for the comparison'],
 ]
-export const Contracts = () => <ul className="contracts">{CONTRACTS.filter(([k]) => ids[k]).map(([k, name, what]) => <li key={k}><div><b>{name}</b><span>{what}</span></div><a href={contractUrl(ids[k])} target="_blank" rel="noreferrer"><code>{ids[k].slice(0, 8)}…{ids[k].slice(-8)}</code></a></li>)}</ul>
+export const Contracts = () => <ul className="contracts">{CONTRACTS.filter(([k]) => ids[k]).map(([k, name, what]) => <li key={k}><div><b>{name}</b><span>{what}</span></div><a href={contractUrl(ids[k])} target="_blank" rel="noreferrer"><code>{ids[k].slice(0, 8)}…{ids[k].slice(-8)}</code></a><Copy text={ids[k]} label={`Copy the ${name} address`} /></li>)}</ul>
 
 const SECTIONS = [
   ['what', 'What Lenora is', () => <>

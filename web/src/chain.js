@@ -66,6 +66,19 @@ export class CallError extends Error {
   }
 }
 
+const BUSY = /queue full|retry later|too many requests|\b(429|502|503|504)\b/i
+
+/** A dry run changes nothing, so when the public server is busy, wait and ask again. */
+async function dryRun(tx) {
+  for (let attempt = 1; ; attempt++) {
+    const sim = await server.simulateTransaction(tx).catch((e) => ({ thrown: e }))
+    const trouble = sim.thrown ? `${sim.thrown.message} ${sim.thrown.response?.status ?? ''}` : sim.error
+    if (trouble && BUSY.test(trouble) && attempt < 7) { await sleep(500 * attempt + Math.random() * 500); continue }
+    if (sim.thrown) throw sim.thrown
+    return sim
+  }
+}
+
 /** `key` is a Keypair, or a connected wallet with its own `signTx`. */
 async function sendAndWait(tx, key) {
   if (key.signTx) tx = await key.signTx(tx)
@@ -101,7 +114,7 @@ function allowMoreWrites(sim, bytes) {
 export async function submit(key, op, { spareWriteBytes = 0 } = {}) {
   for (let attempt = 1; ; attempt++) {
     const tx = builder(await server.getAccount(key.publicKey())).addOperation(op).build()
-    const sim = await server.simulateTransaction(tx)
+    const sim = await dryRun(tx)
     if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
     if (spareWriteBytes) allowMoreWrites(sim, spareWriteBytes)
     const { hash, result } = await sendAndWait(rpc.assembleTransaction(tx, sim).build(), key)
@@ -128,7 +141,7 @@ export const call = (key, contract, fn, ...args) => submit(key, invokeOp(contrac
 /** Read from a contract without a transaction. */
 export async function read(from, contract, fn, ...args) {
   const tx = builder(await server.getAccount(from)).addOperation(invokeOp(contract, fn, args)).build()
-  const sim = await server.simulateTransaction(tx)
+  const sim = await dryRun(tx)
   if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
   return scValToNative(sim.result.retval)
 }
@@ -146,7 +159,7 @@ export async function submitTransferAnyway(key, token, to, amount) {
   const args = (n) => [addr(from), addr(to), i128(n)]
   const account = await server.getAccount(from)
   const probe = builder(account).addOperation(invokeOp(token, 'transfer', args(1n))).build()
-  const sim = await server.simulateTransaction(probe)
+  const sim = await dryRun(probe)
   if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
 
   const auth = new xdr.SorobanAuthorizationEntry({
@@ -185,7 +198,7 @@ async function sendDoomed(tx, key) {
  */
 export async function submitRefused(key, op, { like, who }) {
   const probe = builder(await server.getAccount(like.who)).addOperation(like.op).build()
-  const sim = await server.simulateTransaction(probe)
+  const sim = await dryRun(probe)
   if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
   const hex = (account) => [...Keypair.fromPublicKey(account).rawPublicKey()]
     .map((byte) => byte.toString(16).padStart(2, '0')).join('')

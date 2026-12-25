@@ -58,6 +58,7 @@ export function explain(error) {
   const text = String(error?.message ?? error)
   if (/declin|reject|denied|cancel|closed/i.test(text) && !/network rejected/i.test(text)) return 'You cancelled in your wallet. Nothing was sent.'
   if (/insufficient|balance is not sufficient|Error\(Contract, #100\)/i.test(text)) return 'This wallet doesn’t hold enough for that.'
+  if (/queue full|retry later|too many requests/i.test(text)) return 'Stellar is busy right now. Nothing was sent. Try again in a moment.'
   if (/fetch|network ?error|timeout/i.test(text)) return 'Stellar didn’t answer. Check your connection and try again.'
   return text.length < 160 ? text : 'The network refused this transaction. Nothing changed.'
 }

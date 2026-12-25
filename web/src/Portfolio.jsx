@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { borrow, deliver, getTestDollars, ONE, repay, settle, unlock } from './lenora.js'
+import { borrow, deliver, getTestDollars, ONE, repay, settleWhenDue, unlock } from './lenora.js'
 import { idKey } from './market.js'
 import { isTest } from './network.js'
 import { buyers, lengths, mostFor, priceUp } from './terms.js'
-import { Choices, day, dayTime, Empty, Fan, Field, FUND, parse, percent, plain, Rows, term, units, until, usd, useNow } from './ui.jsx'
+import { Started, startedAll } from './Profile.jsx'
+import { plays, repayAsStandIn } from './stand-in.js'
+import { Choices, day, dayTime, Empty, Fan, Field, FUND, Icon, parse, part, percent, plain, Rows, term, units, until, usd, useNow } from './ui.jsx'
 
 const OPEN = 0, REPAID = 1, DEFAULTED = 2, DELIVERY = 3, UNLOCK = 4
 
@@ -24,7 +26,7 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
         <p>{owing}</p>
       </div>
       <dl>
-        <div><dt>{loan.status === OPEN ? 'Shares locked' : 'Shares'}</dt><dd>{units(loan.shares)}</dd></div>
+        <div><dt>{loan.status === OPEN ? 'Locked' : 'Shares'}</dt><dd>{units(loan.shares)}</dd></div>
         <div><dt>{loan.status === OPEN ? (late ? 'Deadline passed' : 'Time left') : 'Deadline'}</dt><dd title={dayTime(ends)}>{loan.status === OPEN && !late ? until(ends, now) : dayTime(ends)}</dd></div>
         <div><dt>Status</dt><dd className={`status s${late ? 'late' : loan.status}`}>{status}</dd></div>
       </dl>
@@ -33,7 +35,8 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
         {short && !late && (isTest
           ? act('Add $1,000', 'Adding demo dollars', 'Added $1,000.', () => getTestDollars(signer, 1000n * ONE), true)
           : <p className="note bad">You need {usd(loan.due - wallet.cash)} more</p>)}
-        {late && act('Close the loan', 'Closing the loan', 'Closed. Everyone has been paid what they were owed.', () => settle(signer, loan.id))}
+        {as !== 'borrower' && loan.status === OPEN && !late && plays(loan) && act('Repay as the borrower', 'The demo borrower is repaying', { lender: 'The loan was repaid. Your money is ready to collect.', buyer: 'The loan was repaid. Your cash is ready to collect.' }[as], () => repayAsStandIn(loan), true)}
+        {late && act('Close the loan', 'Closing the loan', 'Closed. Everyone has been paid what they were owed.', () => settleWhenDue(signer, loan.id))}
         {loan.status === DELIVERY && act('Deliver the shares', 'Delivering the shares', 'The shares are with the buyer.', () => deliver(signer, loan.id), true)}
         {loan.status === UNLOCK && act('Unlock the shares', 'Unlocking the shares', 'The shares are unlocked.', () => unlock(signer, loan.id), true)}
       </div>
@@ -48,7 +51,7 @@ export function Loans({ loans, account, as, empty }) {
   return (
     <>
       {active.length ? list(active) : empty}
-      {past.length > 0 && <button type="button" className="more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Hide' : 'Show'} {past.length} finished {past.length === 1 ? 'loan' : 'loans'}</button>}
+      {past.length > 0 && <button type="button" className="more" aria-expanded={all} onClick={() => setAll(!all)}>{past.length} finished {past.length === 1 ? 'loan' : 'loans'} <Icon name="down" /></button>}
       {all && list(past)}
     </>
   )
@@ -59,11 +62,15 @@ function Ticket({ account, onPreview }) {
   const offers = lengths(market.offers, me), bids = buyers(market.bids, me)
   const free = wallet.shares - wallet.locked
   const [length, setLength] = useState(null), [price, setPrice] = useState(null)
-  const [sharesText, setShares] = useState(''), [cashText, setCash] = useState('')
+  // Until someone types, suggest a quarter of their shares and most of what those can borrow.
+  const [typedShares, setShares] = useState(null), [typedCash, setCash] = useState(null)
+  const sharesText = typedShares ?? (free > 0n ? plain(part(free, 4n)) : '')
   const [opened] = useState(Date.now)
   const offer = offers.find((o) => o.term_secs === length) ?? offers.find((o) => o.term_secs >= 86_400n) ?? offers[0]
   const bid = bids.find((b) => b.price === price) ?? bids[0]
   const shares = parse(sharesText), most = mostFor(shares, offer, bid)
+  const wholeCents = (raw) => plain((raw / 100_000n) * 100_000n), suggested = part((most * 8n) / 5n, 2n)
+  const cashText = typedCash ?? (most > 0n ? wholeCents(suggested) : '')
   const cash = parse(cashText)
   const change = (text) => { setShares(text); onPreview(parse(text) ?? 0n) }
 
@@ -78,17 +85,17 @@ function Ticket({ account, onPreview }) {
   const submit = async (e) => {
     e.preventDefault()
     const done = await run('Opening your loan', `${usd(q.received)} is in your wallet. Your shares didn’t move.`, () => borrow(signer, { offer: offer.id, bid: bid.id, shares, principal: cash }))
-    if (done) { change(''); setCash('') }
+    if (done) { change(''); setCash(null) }
   }
   return (
     <form className="ticket" onSubmit={submit}>
       <h2>Borrow</h2>
       <Field id="shares" label="Shares to lock" unit={FUND} value={sharesText} onChange={change} error={sharesError}
-        hint={`${units(free)} free in your wallet`} onMax={free > 0n ? () => change(plain(free)) : null} />
+        hint={`${units(free)} free in your wallet`} whole={free} />
       <Field id="cash" label="Dollars to borrow" unit="USD" value={cashText} onChange={setCash} error={cashError}
-        hint={shares > 0n && !sharesError ? `Up to ${usd(most)}` : 'Choose your shares first'} onMax={most > 0n && !sharesError ? () => setCash(plain((most / 100_000n) * 100_000n)) : null} />
-      <Choices legend="Repay within" value={offer.term_secs} onChange={setLength} options={offers.map((o) => ({ value: o.term_secs, title: term(o.term_secs), note: `${percent(o.interest_bps)} interest` }))} />
-      <Choices legend="If you don’t repay, the buyer pays" value={bid.price} onChange={setPrice} options={bids.map((b) => ({ value: b.price, title: `${usd(b.price)} a share`, note: `${percent(b.fee_bps)} fee now` }))} />
+        hint={shares > 0n && !sharesError ? `Up to ${usd(most)}` : 'Choose your shares first'} onMax={most > 0n && !sharesError ? () => setCash(wholeCents(most)) : null} />
+      <Choices legend="Repay within, and the interest" value={offer.term_secs} onChange={setLength} options={offers.map((o) => ({ value: o.term_secs, title: term(o.term_secs), note: percent(o.interest_bps) }))} />
+      <Choices legend="If you don’t repay, the buyer pays per share" value={bid.price} onChange={setPrice} options={bids.map((b) => ({ value: b.price, title: usd(b.price), note: `${percent(b.fee_bps)} fee now` }))} />
       {q && !tiny && enoughCover && <div className="terms"><Rows items={[
         ['You receive now', usd(q.received), true],
         ['Buyer’s fee, taken from it', usd(q.fee)],
@@ -134,6 +141,7 @@ export function Portfolio({ account }) {
         </dl>
       </section>
       <Ticket account={account} onPreview={setPreview} />
+      {!startedAll(account) && <Started account={account} />}
       <section className="book">
         <h2>Your loans</h2>
         <Loans loans={loans} account={account} as="borrower" empty={<Empty title="No open loans">Lock some shares to borrow against them. They’ll stay in this wallet.</Empty>} />
