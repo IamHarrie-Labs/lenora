@@ -1,0 +1,44 @@
+//! Lets a visitor join the test fund: approves them as a holder and gives them
+//! shares. It stands in for an issuer's onboarding desk. Testnet only.
+#![no_std]
+
+use soroban_sdk::{contract, contractclient, contractimpl, contracttype, Address, Env};
+use stellar_tokens::rwa::RWATokenClient;
+
+/// 1,000 shares, at 7 decimals.
+pub const SHARES: i128 = 1_000 * 10_000_000;
+
+#[contractclient(name = "RulesClient")]
+pub trait Rules {
+    fn approve(e: Env, holder: Address, operator: Address);
+}
+
+#[contracttype]
+enum Key {
+    Rules,
+    Fund,
+}
+
+#[contract]
+pub struct DemoFaucet;
+
+#[contractimpl]
+impl DemoFaucet {
+    pub fn __constructor(e: &Env, rules: Address, fund: Address) {
+        e.storage().instance().set(&Key::Rules, &rules);
+        e.storage().instance().set(&Key::Fund, &fund);
+    }
+
+    /// Approve `to` as a fund holder without giving them shares.
+    pub fn approve(e: &Env, to: Address) {
+        let rules: Address = e.storage().instance().get(&Key::Rules).unwrap();
+        RulesClient::new(e, &rules).approve(&to, &e.current_contract_address());
+    }
+
+    /// Approve `to` and give them 1,000 test shares.
+    pub fn join(e: &Env, to: Address) {
+        Self::approve(e, to.clone());
+        let fund: Address = e.storage().instance().get(&Key::Fund).unwrap();
+        RWATokenClient::new(e, &fund).mint(&to, &SHARES, &e.current_contract_address());
+    }
+}

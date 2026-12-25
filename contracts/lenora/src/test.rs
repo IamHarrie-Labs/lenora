@@ -1,0 +1,490 @@
+extern crate std;
+
+use fund_token::{FundToken, FundTokenClient, LIEN, MANAGER};
+use issuer_rules::{IssuerRules, IssuerRulesClient};
+use soroban_sdk::{
+    testutils::{Address as _, EnvTestConfig, Ledger, MockAuth, MockAuthInvoke},
+    Address, Env, IntoVal, String,
+};
+use test_dollar::{TestDollar, TestDollarClient};
+
+use crate::{Lenora, LenoraClient, LenoraError, Status};
+
+const ONE: i128 = 10_000_000;
+const TERM: u64 = 3_600;
+
+struct World {
+    e: Env,
+    issuer: Address,
+    lender: Address,
+    buyer: Address,
+    borrower: Address,
+    rules: IssuerRulesClient<'static>,
+    fund: FundTokenClient<'static>,
+    cash: TestDollarClient<'static>,
+    lenora: LenoraClient<'static>,
+}
+
+/// The borrower holds 150 shares and 100 dollars. The lender offers 1,000
+/// dollars at 1%. The buyer bids 0.98 per share with 1,000 dollars at 0.5%.
+/// The lender is never approved by the issuer.
+fn world() -> World {
+    let e = Env::new_with_config(EnvTestConfig { capture_snapshot_at_drop: false });
+    e.mock_all_auths();
+    e.ledger().set_timestamp(1_000_000);
+    let [issuer, lender, buyer, borrower] = [(); 4].map(|_| Address::generate(&e));
+
+    let rules = IssuerRulesClient::new(&e, &e.register(IssuerRules, (&issuer,)));
+    let fund_id = e.register(
+        FundToken,
+        (
+            String::from_str(&e, "Test Fund"),
+            String::from_str(&e, "tFUND"),
+            &issuer,
+            &rules.address,
+            &rules.address,
+        ),
+    );
+    let fund = FundTokenClient::new(&e, &fund_id);
+    let cash = TestDollarClient::new(&e, &e.register(TestDollar, ()));
+    let lenora = LenoraClient::new(&e, &e.register(Lenora, (&fund_id, &cash.address)));
+
+    fund.grant_role(&lenora.address, &LIEN, &issuer);
+    rules.approve(&buyer, &issuer);
+    rules.approve(&borrower, &issuer);
+    fund.mint(&borrower, &(150 * ONE), &issuer);
+    cash.drip(&borrower, &(100 * ONE));
+    cash.drip(&lender, &(1_000 * ONE));
+    cash.drip(&buyer, &(1_000 * ONE));
+    World { e, issuer, lender, buyer, borrower, rules, fund, cash, lenora }
+}
+
+impl World {
+    fn post(&self) -> (u32, u32) {
+        (
+            self.lenora.post_offer(&self.lender, &(1_000 * ONE), &100, &TERM),
+            self.lenora.post_bid(&self.buyer, &(1_000 * ONE), &(98 * ONE / 100), &50),
+        )
+    }
+
+    /// 100 shares for 90 dollars: 90.9 owed, 98 covered, 0.49 fee.
+    fn open(&self) -> u32 {
+        let (offer, bid) = self.post();
+        self.lenora.borrow(&self.borrower, &offer, &bid, &(100 * ONE), &(90 * ONE))
+    }
+
+    fn pass_deadline(&self) {
+        self.e.ledger().with_mut(|l| l.timestamp += TERM);
+    }
+
+    fn shares(&self, who: &Address) -> i128 {
+        self.fund.balance(who)
+    }
+}
+
+macro_rules! assert_fails {
+    ($call:expr, $err:ident) => {
+        assert_eq!($call.err().unwrap().unwrap(), LenoraError::$err.into())
+    };
+}
+
+// ---- The two endings ----
+
+#[test]
+fn borrowing_locks_shares_in_the_borrowers_own_wallet() {
+    let w = world();
+    let id = w.open();
+    assert_eq!(w.shares(&w.borrower), 150 * ONE);
+    assert_eq!(w.shares(&w.lenora.address), 0);
+    assert_eq!(w.fund.get_frozen_tokens(&w.borrower), 100 * ONE);
+    assert_eq!(w.cash.balance(&w.borrower), 100 * ONE + 90 * ONE - 49 * ONE / 100);
+    assert_eq!(w.lenora.credit(&w.buyer), 49 * ONE / 100);
+    let loan = w.lenora.loan(&id);
+    assert_eq!((loan.due, loan.cover), (909 * ONE / 10, 98 * ONE));
+}
+
+#[test]
+fn locked_shares_cannot_move_but_free_ones_can() {
+    let w = world();
+    w.open();
+    assert!(w.fund.try_transfer(&w.borrower, &w.buyer, &(50 * ONE + 1)).is_err());
+    w.fund.transfer(&w.borrower, &w.buyer, &(50 * ONE));
+    assert_eq!(w.shares(&w.borrower), 100 * ONE);
+}
+
+#[test]
+fn repaying_unlocks_everything_and_pays_everyone() {
+    let w = world();
+    let id = w.open();
+    w.lenora.repay(&id);
+    assert_eq!(w.fund.get_frozen_tokens(&w.borrower), 0);
+    assert_eq!(w.fund.pledged(&w.borrower, &w.lenora.address), 0);
+    assert_eq!(w.lenora.withdraw(&w.lender), 909 * ONE / 10);
+    assert_eq!(w.lenora.withdraw(&w.buyer), 98 * ONE + 49 * ONE / 100);
+    assert_eq!(w.lenora.loan(&id).status, Status::Repaid);
+    w.fund.transfer(&w.borrower, &w.buyer, &(150 * ONE));
+}
+
+#[test]
+fn default_repays_the_unapproved_lender_from_the_buyers_cash() {
+    let w = world();
+    let id = w.open();
+    w.pass_deadline();
+    w.lenora.settle(&id);
+    assert_eq!(w.shares(&w.buyer), 100 * ONE);
+    assert_eq!(w.lenora.credit(&w.lender), 909 * ONE / 10);
+    assert_eq!(w.lenora.credit(&w.borrower), 98 * ONE - 909 * ONE / 10);
+    assert_eq!(w.lenora.loan(&id).status, Status::Defaulted);
+    assert!(!w.rules.is_approved(&w.lender));
+}
+
+// ---- The clock decides, and nothing else ----
+
+#[test]
+fn deadline_is_exact() {
+    let w = world();
+    let id = w.open();
+    w.e.ledger().with_mut(|l| l.timestamp += TERM - 1);
+    assert_fails!(w.lenora.try_settle(&id), DeadlineNotReached);
+    w.e.ledger().with_mut(|l| l.timestamp += 1);
+    assert_fails!(w.lenora.try_repay(&id), DeadlinePassed);
+    w.lenora.settle(&id);
+}
+
+#[test]
+fn a_loan_closes_only_once() {
+    let w = world();
+    let id = w.open();
+    w.lenora.repay(&id);
+    w.pass_deadline();
+    assert_fails!(w.lenora.try_repay(&id), LoanNotOpen);
+    assert_fails!(w.lenora.try_settle(&id), LoanNotOpen);
+    assert_fails!(w.lenora.try_deliver(&id), NothingToDeliver);
+}
+
+// ---- Risks found while planning ----
+
+#[test]
+fn default_leaves_unpledged_shares_free() {
+    let w = world();
+    let id = w.open();
+    w.pass_deadline();
+    w.lenora.settle(&id);
+    assert_eq!(w.shares(&w.borrower), 50 * ONE);
+    assert_eq!(w.fund.get_frozen_tokens(&w.borrower), 0);
+    w.fund.transfer(&w.borrower, &w.buyer, &(50 * ONE));
+}
+
+/// With the `manager` role our token behaves exactly like OpenZeppelin's, which
+/// spends unlocked shares first.
+#[test]
+fn default_leaves_unpledged_shares_free_on_an_unmodified_token() {
+    let w = world();
+    w.fund.grant_role(&w.lenora.address, &MANAGER, &w.issuer);
+    let id = w.open();
+    w.pass_deadline();
+    w.lenora.settle(&id);
+    assert_eq!(w.shares(&w.borrower), 50 * ONE);
+    assert_eq!(w.fund.get_frozen_tokens(&w.borrower), 0);
+}
+
+#[test]
+fn one_loan_ending_never_unlocks_another() {
+    let w = world();
+    let (offer, bid) = w.post();
+    let a = w.lenora.borrow(&w.borrower, &offer, &bid, &(100 * ONE), &(90 * ONE));
+    let b = w.lenora.borrow(&w.borrower, &offer, &bid, &(50 * ONE), &(40 * ONE));
+    assert_eq!(w.fund.get_frozen_tokens(&w.borrower), 150 * ONE);
+    w.lenora.repay(&a);
+    assert_eq!(w.fund.get_frozen_tokens(&w.borrower), 50 * ONE);
+    w.pass_deadline();
+    w.lenora.settle(&b);
+    assert_eq!(w.shares(&w.buyer), 50 * ONE);
+    assert_eq!(w.lenora.locked(&w.borrower), 0);
+}
+
+#[test]
+fn shares_cannot_be_pledged_twice() {
+    let w = world();
+    let (offer, bid) = w.post();
+    w.lenora.borrow(&w.borrower, &offer, &bid, &(100 * ONE), &(90 * ONE));
+    assert!(w.lenora.try_borrow(&w.borrower, &offer, &bid, &(51 * ONE), &(40 * ONE)).is_err());
+}
+
+#[test]
+fn buyer_losing_approval_does_not_hurt_the_lender() {
+    let w = world();
+    let id = w.open();
+    w.rules.revoke(&w.buyer, &w.issuer);
+    w.pass_deadline();
+    w.lenora.settle(&id);
+    assert_eq!(w.lenora.withdraw(&w.lender), 909 * ONE / 10);
+    assert_eq!(w.lenora.loan(&id).status, Status::AwaitingDelivery);
+    assert_eq!(w.fund.get_frozen_tokens(&w.borrower), 100 * ONE);
+    assert!(w.lenora.try_deliver(&id).is_err());
+
+    w.rules.approve(&w.buyer, &w.issuer);
+    w.lenora.deliver(&id);
+    assert_eq!(w.shares(&w.buyer), 100 * ONE);
+    assert_eq!(w.fund.get_frozen_tokens(&w.borrower), 0);
+    assert_eq!(w.lenora.loan(&id).status, Status::Defaulted);
+    assert_eq!(w.lenora.locked(&w.borrower), 0);
+}
+
+#[test]
+fn issuer_unlocking_shares_is_visible_and_does_not_block_repayment() {
+    let w = world();
+    let id = w.open();
+    assert!(w.lenora.lock_intact(&w.borrower));
+    w.fund.unfreeze_partial_tokens(&w.borrower, &(30 * ONE), &w.issuer);
+    assert!(!w.lenora.lock_intact(&w.borrower));
+    w.lenora.repay(&id);
+    assert_eq!(w.fund.get_frozen_tokens(&w.borrower), 0);
+    assert!(w.lenora.lock_intact(&w.borrower));
+}
+
+#[test]
+fn a_broken_lock_blocks_new_loans() {
+    let w = world();
+    let (offer, bid) = w.post();
+    w.lenora.borrow(&w.borrower, &offer, &bid, &(100 * ONE), &(90 * ONE));
+    w.fund.unfreeze_partial_tokens(&w.borrower, &(30 * ONE), &w.issuer);
+    assert_fails!(
+        w.lenora.try_borrow(&w.borrower, &offer, &bid, &(50 * ONE), &(40 * ONE)),
+        LockBroken
+    );
+}
+
+#[test]
+fn shares_the_issuer_removed_are_not_charged_to_the_buyer() {
+    let w = world();
+    let id = w.open();
+    // Leaves 40 of the 100 pledged shares.
+    w.fund.burn(&w.borrower, &(110 * ONE), &w.issuer);
+    w.pass_deadline();
+    w.lenora.settle(&id);
+    assert_eq!(w.shares(&w.buyer), 40 * ONE);
+    assert_eq!(w.lenora.credit(&w.lender), 392 * ONE / 10);
+    assert_eq!(w.lenora.credit(&w.borrower), 0);
+    assert_eq!(w.lenora.credit(&w.buyer), 588 * ONE / 10 + 49 * ONE / 100);
+    assert_eq!(w.lenora.locked(&w.borrower), 0);
+}
+
+#[test]
+fn settling_works_when_the_issuer_removed_every_share() {
+    let w = world();
+    let id = w.open();
+    w.fund.burn(&w.borrower, &(150 * ONE), &w.issuer);
+    w.pass_deadline();
+    w.lenora.settle(&id);
+    assert_eq!(w.lenora.credit(&w.lender), 0);
+    assert_eq!(w.lenora.credit(&w.buyer), 98 * ONE + 49 * ONE / 100);
+    assert_eq!(w.lenora.loan(&id).status, Status::Defaulted);
+}
+
+#[test]
+fn a_paused_fund_still_settles() {
+    let w = world();
+    let id = w.open();
+    w.fund.pause(&w.issuer);
+    w.pass_deadline();
+    w.lenora.settle(&id);
+    assert_eq!(w.shares(&w.buyer), 100 * ONE);
+}
+
+// ---- Opening rules ----
+
+#[test]
+fn a_loan_must_be_fully_covered() {
+    let w = world();
+    let (offer, bid) = w.post();
+    // 98 of cover allows at most 97.029702 at 1% interest.
+    let max = 970_297_029;
+    assert_fails!(
+        w.lenora.try_borrow(&w.borrower, &offer, &bid, &(100 * ONE), &(max + 1)),
+        NotCovered
+    );
+    w.lenora.borrow(&w.borrower, &offer, &bid, &(100 * ONE), &max);
+}
+
+#[test]
+fn an_unapproved_buyer_cannot_back_a_loan() {
+    let w = world();
+    let (offer, bid) = w.post();
+    w.rules.revoke(&w.buyer, &w.issuer);
+    assert!(w.lenora.try_borrow(&w.borrower, &offer, &bid, &(100 * ONE), &(90 * ONE)).is_err());
+}
+
+#[test]
+fn a_failed_borrow_changes_nothing() {
+    let w = world();
+    let (offer, bid) = w.post();
+    let before = (w.lenora.offer(&offer), w.lenora.bid(&bid), w.cash.balance(&w.borrower));
+    // More shares than the wallet holds.
+    assert!(w.lenora.try_borrow(&w.borrower, &offer, &bid, &(151 * ONE), &(90 * ONE)).is_err());
+    let after = (w.lenora.offer(&offer), w.lenora.bid(&bid), w.cash.balance(&w.borrower));
+    assert_eq!(before, after);
+    assert_eq!(w.lenora.credit(&w.buyer), 0);
+}
+
+#[test]
+fn bad_input_is_refused() {
+    let w = world();
+    let (l, b) = (&w.lender, &w.buyer);
+    assert_fails!(w.lenora.try_post_offer(l, &0, &100, &TERM), AmountNotPositive);
+    assert_fails!(w.lenora.try_post_offer(l, &ONE, &10_001, &TERM), FeeTooHigh);
+    assert_fails!(w.lenora.try_post_offer(l, &ONE, &100, &59), TermOutOfRange);
+    assert_fails!(w.lenora.try_post_offer(l, &ONE, &100, &2_592_001), TermOutOfRange);
+    assert_fails!(w.lenora.try_post_bid(b, &ONE, &0, &50), AmountNotPositive);
+    let (offer, bid) = w.post();
+    let borrow = |who, shares, cash| w.lenora.try_borrow(who, &offer, &bid, shares, cash);
+    assert_fails!(borrow(&w.borrower, &-ONE, &ONE), AmountNotPositive);
+    assert_fails!(borrow(&w.borrower, &ONE, &-ONE), AmountNotPositive);
+    assert_fails!(borrow(&w.borrower, &ONE, &(1_001 * ONE)), OfferTooSmall);
+    assert_fails!(borrow(&w.borrower, &(1_100 * ONE), &ONE), BidTooSmall);
+    assert_fails!(borrow(&w.buyer, &ONE, &(ONE / 2)), BorrowerIsBuyer);
+    w.fund.set_address_frozen(&w.borrower, &true, &w.issuer);
+    assert_fails!(borrow(&w.borrower, &ONE, &(ONE / 2)), WalletFrozen);
+    assert_fails!(w.lenora.try_withdraw(l), NothingToWithdraw);
+    assert_fails!(w.lenora.try_repay(&99), NotFound);
+}
+
+#[test]
+fn cancelling_returns_only_unused_cash() {
+    let w = world();
+    let id = w.open();
+    w.lenora.cancel_offer(&1);
+    w.lenora.cancel_bid(&2);
+    assert_eq!(w.cash.balance(&w.lender), 910 * ONE);
+    assert_eq!(w.cash.balance(&w.buyer), 902 * ONE);
+    assert_fails!(w.lenora.try_cancel_offer(&1), NotFound);
+    w.lenora.repay(&id);
+}
+
+// ---- Who must sign ----
+
+#[test]
+fn nobody_can_act_for_someone_else() {
+    let w = world();
+    let (offer, bid) = w.post();
+    let id = w.lenora.borrow(&w.borrower, &offer, &bid, &(100 * ONE), &(90 * ONE));
+    w.e.set_auths(&[]);
+    assert!(w.lenora.try_borrow(&w.borrower, &offer, &bid, &ONE, &(ONE / 2)).is_err());
+    assert!(w.lenora.try_repay(&id).is_err());
+    assert!(w.lenora.try_cancel_offer(&offer).is_err());
+    assert!(w.lenora.try_cancel_bid(&bid).is_err());
+    assert!(w.lenora.try_withdraw(&w.buyer).is_err());
+    // Settling an overdue loan needs no signature at all.
+    w.pass_deadline();
+    w.lenora.settle(&id);
+}
+
+/// Signing the loan without signing the exact share lock isn't enough.
+#[test]
+fn the_token_also_wants_the_borrowers_signature_for_the_lock() {
+    let w = world();
+    let (offer, bid) = w.post();
+    let args = (&w.borrower, offer, bid, 100 * ONE, 90 * ONE).into_val(&w.e);
+    let lock = |amount: i128| MockAuthInvoke {
+        contract: &w.fund.address,
+        fn_name: "freeze_partial_tokens",
+        args: (&w.borrower, amount, &w.lenora.address).into_val(&w.e),
+        sub_invokes: &[],
+    };
+    let try_with = |subs: &[MockAuthInvoke]| {
+        w.lenora
+            .mock_auths(&[MockAuth {
+                address: &w.borrower,
+                invoke: &MockAuthInvoke {
+                    contract: &w.lenora.address,
+                    fn_name: "borrow",
+                    args: soroban_sdk::Vec::clone(&args),
+                    sub_invokes: subs,
+                },
+            }])
+            .try_borrow(&w.borrower, &offer, &bid, &(100 * ONE), &(90 * ONE))
+            .is_ok()
+    };
+    assert!(!try_with(&[]));
+    assert!(!try_with(&[lock(99 * ONE)]));
+    assert!(try_with(&[lock(100 * ONE)]));
+}
+
+// ---- Cash always adds up ----
+
+#[test]
+fn random_histories_never_lose_or_create_cash() {
+    let mut seen = [0; 4];
+    for seed in 1..=100u64 {
+        let w = world();
+        w.fund.mint(&w.borrower, &(5_000 * ONE), &w.issuer);
+        w.cash.drip(&w.borrower, &(5_000 * ONE));
+        let (offer, bid) = w.post();
+        let mut state = seed;
+        let mut next = |n: u64| {
+            state =
+                state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963);
+            (state >> 33) % n
+        };
+        let mut loans = std::vec::Vec::new();
+        for step in 1..=40 {
+            match next(10) {
+                0..=1 => {
+                    let shares = 1 + next(200 * ONE as u64) as i128;
+                    let principal = 1 + next(shares as u64) as i128;
+                    if let Ok(Ok(id)) =
+                        w.lenora.try_borrow(&w.borrower, &offer, &bid, &shares, &principal)
+                    {
+                        loans.push(id);
+                    }
+                }
+                3 if !loans.is_empty() => {
+                    let _ = w.lenora.try_repay(&loans[next(loans.len() as u64) as usize]);
+                }
+                4 | 7 if !loans.is_empty() => {
+                    let id = loans[next(loans.len() as u64) as usize];
+                    let _ = w.lenora.try_settle(&id);
+                }
+                8 if !loans.is_empty() => {
+                    let id = loans[next(loans.len() as u64) as usize];
+                    let _ = w.lenora.try_deliver(&id);
+                }
+                5 => w.e.ledger().with_mut(|l| l.timestamp += next(2 * TERM)),
+                6 if next(2) == 0 => w.rules.revoke(&w.buyer, &w.issuer),
+                6 => w.rules.approve(&w.buyer, &w.issuer),
+                _ => {
+                    let who = [&w.lender, &w.buyer, &w.borrower][next(3) as usize];
+                    let _ = w.lenora.try_withdraw(who);
+                }
+            }
+            // Reading every record is slow, so check after every eighth step.
+            if step % 8 != 0 {
+                continue;
+            }
+            let mut owed = w.lenora.offer(&offer).cash + w.lenora.bid(&bid).cash;
+            let mut locked = 0;
+            for id in &loans {
+                let loan = w.lenora.loan(id);
+                if loan.status == Status::Open {
+                    assert!(loan.cover >= loan.due);
+                    owed += loan.cover;
+                }
+                if matches!(loan.status, Status::Open | Status::AwaitingDelivery) {
+                    locked += loan.shares;
+                }
+            }
+            for who in [&w.lender, &w.buyer, &w.borrower] {
+                owed += w.lenora.credit(who);
+            }
+            assert_eq!(w.cash.balance(&w.lenora.address), owed, "seed {seed}");
+            assert_eq!(w.fund.get_frozen_tokens(&w.borrower), locked, "seed {seed}");
+            assert_eq!(w.lenora.locked(&w.borrower), locked, "seed {seed}");
+            assert_eq!(w.fund.pledged(&w.borrower, &w.lenora.address), locked, "seed {seed}");
+        }
+        for id in &loans {
+            seen[w.lenora.loan(id).status as usize] += 1;
+        }
+    }
+    // Open, repaid, defaulted and awaiting delivery must all have come up.
+    assert!(seen.iter().all(|&n| n >= 20), "{seen:?}");
+}

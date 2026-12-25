@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lenora: borrow against your fund</title>
+<meta name="description" content="Borrow against a tokenized fund while it stays in your own wallet. Live on Stellar testnet, no wallet needed.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23241235'/%3E%3Cpath d='M10 7v18h13' fill='none' stroke='%23cbb7ff' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="#top">Lenora</a>
+  <nav aria-label="Page">
+    <a href="#how">How it works</a>
+    <a href="#limits">Limits</a>
+    <a href="#contracts">Contracts</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="intro">
+      <h1>Borrow against your fund. It stays in your wallet.</h1>
+      <p>Your shares lock where they are and the dollars arrive in the same transaction. They leave only if you miss the deadline.</p>
+    </div>
+
+    <div class="wallet">
+      <div class="wallet-top">
+        <h2>Your wallet</h2>
+        <p id="cash" class="cash"></p>
+      </div>
+      <div id="tiles" class="tiles" role="img" aria-label="1,000 fund shares, none locked"></div>
+      <p id="tally" class="tally"></p>
+    </div>
+
+    <div class="panel">
+      <div id="panel"></div>
+      <p id="busy" class="busy" role="status" aria-live="polite" hidden></p>
+      <p id="error" class="error" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <section class="live" id="live" hidden>
+    <div>
+      <h2>Everyone in this loan</h2>
+      <div class="scroll"><table id="people"></table></div>
+      <p class="note">Three separate testnet wallets, all made in your browser. You play every part.</p>
+    </div>
+    <div>
+      <h2>Your transactions</h2>
+      <ol id="log" class="log"></ol>
+    </div>
+  </section>
+
+  <section class="how" id="how">
+    <h2>A fund share isn’t like other collateral</h2>
+    <p class="lead">Issuers decide who may hold a tokenized fund. An ordinary lender can’t seize the shares and sell them, so almost nobody lends against them. Lenora never asks the lender to touch them.</p>
+    <dl>
+      <div><dt>A lender locks dollars</dt><dd>They need no approval from the fund, because they never receive shares.</dd></div>
+      <div><dt>An approved buyer locks dollars too</dt><dd>They promise a fixed price per share, in cash, before any loan opens. They earn a fee for it.</dd></div>
+      <div><dt>You borrow with one signature</dt><dd>The loan opens only if the buyer’s cash covers everything you will owe.</dd></div>
+      <div><dt>You repay, or the clock runs out</dt><dd>Repay and your shares unlock. Miss the deadline and the buyer gets the pledged shares, the lender is repaid, and anything left over is yours.</dd></div>
+    </dl>
+    <p class="lead">Only the deadline decides a default. There is no price feed, so there is no price to fake.</p>
+  </section>
+
+  <section class="limits" id="limits">
+    <h2>What this doesn’t do yet</h2>
+    <ul>
+      <li>It runs on Stellar’s test network with our own test fund and test dollar. No real issuer is involved and nobody has audited it.</li>
+      <li>A fund’s issuer has to grant Lenora permission to lock shares. It’s a narrow permission: the token refuses anything beyond what the holder signed for.</li>
+      <li>The issuer can still unlock or remove shares. Lenora can detect that but not stop it, and the lender carries that loss.</li>
+      <li>The buyer’s cash sits idle during the loan, and the buyer loses out if the fund falls below their fixed price.</li>
+    </ul>
+  </section>
+
+  <section class="contracts" id="contracts">
+    <h2>Check it yourself</h2>
+    <ul id="contract-list"></ul>
+  </section>
+</main>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+# Lenora
+
+**Borrow against your fund. It never leaves your wallet unless you default.**
+
+Lenora is a lending contract for tokenized funds on Stellar. Your shares lock in your own wallet and the dollars arrive in the same transaction. Repay and they unlock. Miss the deadline and they go to a buyer the fund's issuer approved, who has already locked the cash.
+
+Built for Stellar Hacks: Full Orbit. It runs on **Stellar testnet** with a test fund and a test dollar. No real issuer is involved, and it has not been audited.
+
+## See it work
+
+You need Node 22 or newer. No wallet, keys, `.env` file or Rust.
+
+```sh
+npm install
+npm run demo
+```
+
+In about three minutes, this opens two real loans on testnet. One is repaid and one defaults. It checks every balance, prints a link for every transaction, and exits with an error if anything is off.
+
+To click through it yourself, run `npm run dev` and open http://localhost:5199.
+
+Judging this? [JUDGES.md](JUDGES.md) maps each claim to its proof.
+
+## The problem
+
+Tokenized funds are regulated. The issuer approves every holder and can freeze or take back shares. That breaks ordinary lending: a lender who isn't an approved holder can't receive the collateral, and neither can most people who might buy it. In October 2026, [about 0.1% of tokenized assets on Stellar were being used as loan collateral](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/).
+
+**Who it's for:**
+
+- **Fund holders** who need cash for a while and don't want to redeem.
+- **Lenders** who want to lend against funds they aren't approved to hold.
+- **Approved buyers**, such as trading desks, who earn a fee for promising a price.
+
+## How a loan works
+
+| Step | Who | What happens |
+|---|---|---|
+| Offer | Lender | Locks dollars and sets the interest and length. Needs no issuer approval |
+| Bid | Approved buyer | Locks dollars and sets a fixed price per share, for a fee |
+| Borrow | Borrower | Signs once. Shares lock in their wallet and the dollars arrive |
+| Repay | Borrower | Before the deadline: shares unlock, the lender is paid, the buyer's cash is freed |
+| Settle | Anyone | After the deadline: the buyer gets the pledged shares, their cash repays the lender, and the borrower gets what's left |
+
+**Always covered.** A loan opens only if the buyer's locked cash is at least what the borrower will owe.
+
+**No price feed.** Only the deadline decides a default, so there is no price to manipulate.
+
+**Nobody can block a repayment.** Lenders and buyers are credited and collect later. Otherwise one could refuse to receive cash, and force a default.
+
+## The narrow permission
+
+An issuer has to let Lenora lock shares. OpenZeppelin's example token bundles that power with minting, burning and freezing wallets. Our fund token adds a second role, `lien`, that can only:
+
+- lock shares when the holder signs for that exact amount,
+- unlock shares it locked, and
+- move shares it locked.
+
+The token keeps its own record of what each holder signed for. Even a faulty lending contract with this role couldn't touch another share.
+
+## What's in here
+
+| Path | What it is |
+|---|---|
+| `contracts/lenora` | The loan contract |
+| `contracts/fund-token` | OpenZeppelin's regulated token 0.8.0, plus the `lien` role |
+| `contracts/issuer-rules` | A plain list of approved holders, standing in for an issuer's checks |
+| `contracts/test-dollar`, `contracts/demo-faucet` | Free test money and shares, for the demo only |
+| `web` | The website. It talks to testnet directly and has no server |
+| `scripts` | The demo and deploy commands |
+| `deployments/testnet.json` | Live contract addresses and code hashes |
+
+## Run the tests
+
+You need Rust.
+
+```sh
+cargo test --workspace
+```
+
+There are 31 tests. One plays 100 random histories of loans, repayments, defaults and lost approvals, and checks that all cash and every locked share is accounted for.
+
+On Windows, use WSL or the Microsoft C++ build tools. The GNU toolchain can't link the test build.
+
+## Build and deploy your own copy
+
+You also need the [Stellar CLI](https://developers.stellar.org/docs/tools/cli).
+
+```sh
+stellar contract build
+npm run deploy
+```
+
+This makes a throwaway issuer account, deploys all five contracts to testnet and saves their addresses. No secrets are needed or stored.
+
+## Real and simplified
+
+| Real | Simplified |
+|---|---|
+| All five contracts, live on testnet | The fund is our own test token, not a real fund |
+| Every loan, refusal and default is a testnet transaction | The dollar is our own test token, not USDC |
+| Lender, buyer and borrower are three separate accounts | You or the script play all three |
+| Share locking uses OpenZeppelin's library code | Approval is a simple list, and the demo faucet approves anyone |
+
+## Limits
+
+- **The issuer still outranks everyone.** They can unlock or remove pledged shares. Lenora reports it (`lock_intact`) and refuses that wallet new loans, but can't stop it. If shares are gone at default, the buyer pays only for those left and the lender carries the loss.
+- **Older assets don't fit well.** A classic Stellar asset can only be frozen as a whole balance, so it would need a separate account for pledged shares.
+- **The buyer takes the price risk.** If the fund falls below their fixed price, borrowers may choose to default. Their cash also sits idle during the loan.
+- **If the buyer loses approval**, the lender is still repaid from the buyer's cash. The shares stay locked until they can be delivered.
+- **There is no grace period.** One second late is a default.
+- **New loans share one counter.** If two people open something at the same moment, one transaction can fail without moving money. The website and scripts retry automatically.
+
+## License
+
+MIT

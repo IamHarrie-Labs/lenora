@@ -1,0 +1,150 @@
+// Talks to Stellar testnet. Used by the website, the demo and the deploy script.
+import {
+  Address, Keypair, Networks, Operation, TransactionBuilder,
+  nativeToScVal, rpc, scValToNative, xdr,
+} from '@stellar/stellar-sdk'
+
+export const server = new rpc.Server('https://soroban-testnet.stellar.org')
+const FRIENDBOT = 'https://friendbot.stellar.org'
+const FEE = '1000000'
+
+/** Contract arguments. */
+export const addr = (a) => new Address(a).toScVal()
+export const i128 = (n) => nativeToScVal(n, { type: 'i128' })
+export const u32 = (n) => nativeToScVal(n, { type: 'u32' })
+export const u64 = (n) => nativeToScVal(n, { type: 'u64' })
+export const str = (s) => nativeToScVal(s, { type: 'string' })
+export const sym = (s) => nativeToScVal(s, { type: 'symbol' })
+
+export const txUrl = (hash) => `https://stellar.expert/explorer/testnet/tx/${hash}`
+export const contractUrl = (id) => `https://stellar.expert/explorer/testnet/contract/${id}`
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** A throwaway testnet account, funded with test XLM for network fees. */
+export async function newWallet() {
+  const key = Keypair.random()
+  await fund(key.publicKey())
+  return key
+}
+
+export async function fund(publicKey) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(`${FRIENDBOT}?addr=${publicKey}`).catch(() => null)
+    if (res?.ok) break
+    if (attempt === 5) throw new Error('The testnet faucet is busy. Try again in a minute.')
+    await sleep(1500 * attempt)
+  }
+  // The faucet can answer before this server has seen the new account.
+  for (let attempt = 1; attempt <= 15; attempt++) {
+    if (await server.getAccount(publicKey).catch(() => null)) return
+    await sleep(1000)
+  }
+  throw new Error('The new account did not appear on testnet in time.')
+}
+
+const builder = (account) =>
+  new TransactionBuilder(account, { fee: FEE, networkPassphrase: Networks.TESTNET }).setTimeout(60)
+
+const invokeOp = (contract, fn, args, auth) =>
+  Operation.invokeContractFunction({ contract, function: fn, args, auth })
+
+/** Error with the contract's error number, when there is one. */
+export class CallError extends Error {
+  constructor(message, hash) {
+    super(message)
+    this.hash = hash
+    const code = /Error\(Contract, #(\d+)\)/.exec(message)
+    this.code = code ? Number(code[1]) : undefined
+  }
+}
+
+async function sendAndWait(tx, key) {
+  tx.sign(key)
+  let sent = await server.sendTransaction(tx)
+  for (let i = 0; sent.status === 'TRY_AGAIN_LATER' && i < 5; i++) {
+    await sleep(2000)
+    sent = await server.sendTransaction(tx)
+  }
+  if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
+    throw new CallError(`The network rejected the transaction (${sent.status}).`, sent.hash)
+  }
+  const result = await server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 1000 })
+  return { hash: sent.hash, result }
+}
+
+/**
+ * Simulate, sign and submit any single operation. Returns { hash, value }.
+ *
+ * If someone else's transaction lands between the dry run and ours, ours can
+ * fail because the records it touches have moved (new loans take the next free
+ * number). A failed transaction changes nothing, so it is safe to try again. A
+ * call that breaks a rule fails its dry run instead, and isn't retried.
+ */
+export async function submit(key, op) {
+  for (let attempt = 1; ; attempt++) {
+    const tx = builder(await server.getAccount(key.publicKey())).addOperation(op).build()
+    const sim = await server.simulateTransaction(tx)
+    if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
+    const { hash, result } = await sendAndWait(rpc.assembleTransaction(tx, sim).build(), key)
+    if (result.status === 'SUCCESS') {
+      return { hash, value: result.returnValue ? scValToNative(result.returnValue) : undefined }
+    }
+    if (result.status !== 'FAILED' || attempt === 4) {
+      throw new CallError(`Transaction ${result.status}`, hash)
+    }
+  }
+}
+
+export const call = (key, contract, fn, ...args) => submit(key, invokeOp(contract, fn, args))
+
+/** Read from a contract without a transaction. */
+export async function read(from, contract, fn, ...args) {
+  const tx = builder(await server.getAccount(from)).addOperation(invokeOp(contract, fn, args)).build()
+  const sim = await server.simulateTransaction(tx)
+  if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
+  return scValToNative(sim.result.retval)
+}
+
+/**
+ * Really submit a share transfer that should be refused, so the refusal is a
+ * transaction anyone can look up and not only a warning on a page.
+ *
+ * Wallets normally drop a transaction that fails its dry run. This does the dry
+ * run with the smallest possible amount, which touches the same records, then
+ * submits the full amount.
+ */
+export async function submitTransferAnyway(key, token, to, amount) {
+  const from = key.publicKey()
+  const args = (n) => [addr(from), addr(to), i128(n)]
+  const account = await server.getAccount(from)
+  const probe = builder(account).addOperation(invokeOp(token, 'transfer', args(1n))).build()
+  const sim = await server.simulateTransaction(probe)
+  if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
+
+  const auth = new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+    rootInvocation: new xdr.SorobanAuthorizedInvocation({
+      function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+        new xdr.InvokeContractArgs({
+          contractAddress: new Address(token).toScAddress(),
+          functionName: 'transfer',
+          args: args(amount),
+        }),
+      ),
+      subInvocations: [],
+    }),
+  })
+  const tx = builder(await server.getAccount(from))
+    .addOperation(invokeOp(token, 'transfer', args(amount), [auth]))
+    .setSorobanData(sim.transactionData.build())
+    .build()
+  const { hash, result } = await sendAndWait(tx, key)
+  return { hash, refused: result.status === 'FAILED' }
+}
+
+export async function ledgerTime() {
+  const { closeTime } = await server.getLatestLedger()
+  if (closeTime) return Number(closeTime)
+  return Math.floor(Date.now() / 1000)
+}
