@@ -11,14 +11,14 @@ const orThrow = (r) => { if (r?.error) throw new Error(r.error.message ?? String
 
 const OPTIONS = {
   freighter: {
-    name: 'Freighter', note: 'Browser extension', site: 'https://www.freighter.app',
+    name: 'Varial', note: 'Formerly Freighter', site: 'https://varialwallet.com',
     load: () => import('@stellar/freighter-api').then((m) => m.default ?? m),
     async found() { return (await (await this.load()).isConnected()).isConnected },
     async connect() {
       const api = await this.load()
       const { address } = orThrow(await api.requestAccess())
       const { networkPassphrase } = orThrow(await api.getNetwork())
-      if (networkPassphrase !== network.passphrase) throw new Error(`Switch Freighter to ${network.label} and try again.`)
+      if (networkPassphrase !== network.passphrase) throw new Error(`Switch Varial to ${network.label} and try again.`)
       return address
     },
     async sign(xdr, address) {
@@ -75,7 +75,7 @@ function walletSigner(id, address) {
 
 function practiceSigner(secret) {
   const key = Keypair.fromSecret(secret)
-  return { kind: 'practice', name: 'Practice wallet', publicKey: () => key.publicKey(), signTx: async (tx) => { tx.sign(key); return tx } }
+  return { kind: 'practice', name: 'Demo wallet', publicKey: () => key.publicKey(), signTx: async (tx) => { tx.sign(key); return tx } }
 }
 
 export async function connect(id) {
@@ -87,7 +87,7 @@ export async function connect(id) {
 
 /** Testnet only: a key kept in this browser, so anyone can try Lenora. */
 export function connectPractice() {
-  if (!isTest) throw new Error('Practice wallets only exist on testnet.')
+  if (!isTest) throw new Error('Demo wallets only exist on testnet.')
   const secret = localStorage.getItem(PRACTICE) ?? Keypair.random().secret()
   localStorage.setItem(PRACTICE, secret)
   remember({ id: 'practice' })

@@ -109,7 +109,7 @@ const SECTIONS = [
     ['Can Lenora move my shares or change my loan?', 'No. The loan contract has no owner and no way to change it. It can only do what you signed for.'],
     ['Can the issuer still freeze my wallet?', 'Yes. An issuer keeps the powers the law gives it, and Lenora can’t override them.'],
     ['Where is my interest after a loan is repaid?', 'It waits in Portfolio until you collect it. We built it this way so that nobody can block a repayment by refusing to receive money.'],
-    ['Which wallets work?', `Freighter, xBull and Albedo${isTest ? '. There is also a demo wallet if you have none of these.' : ', as well as LOBSTR.'}`],
+    ['Which wallets work?', `Varial (formerly Freighter), xBull and Albedo${isTest ? '. There is also a demo wallet if you have none of these.' : ', as well as LOBSTR.'}`],
   ].map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>],
 ]
 
