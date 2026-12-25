@@ -15,7 +15,7 @@ npm install
 npm run demo
 ```
 
-In about three minutes, this opens two real loans on testnet. One is repaid and one defaults. It checks every balance, prints a link for every transaction, and exits with an error if anything is off.
+In about four minutes, this opens three real loans on testnet. One is repaid and two default, one of them after the buyer loses the issuer's approval. It checks every balance, prints a link for every transaction, and exits with an error if anything is off.
 
 To click through it yourself, run `npm run dev` and open http://localhost:5199.
 
@@ -77,7 +77,7 @@ You need Rust.
 cargo test --workspace
 ```
 
-There are 31 tests. One plays 100 random histories of loans, repayments, defaults and lost approvals, and checks that all cash and every locked share is accounted for.
+There are 32 tests. One plays 100 random histories of loans, repayments, defaults and lost approvals, and checks that all cash and every locked share is accounted for.
 
 On Windows, use WSL or the Microsoft C++ build tools. The GNU toolchain can't link the test build.
 
@@ -106,9 +106,8 @@ This makes a throwaway issuer account, deploys all five contracts to testnet and
 - **The issuer still outranks everyone.** They can unlock or remove pledged shares. Lenora reports it (`lock_intact`) and refuses that wallet new loans, but can't stop it. If shares are gone at default, the buyer pays only for those left and the lender carries the loss.
 - **Older assets don't fit well.** A classic Stellar asset can only be frozen as a whole balance, so it would need a separate account for pledged shares.
 - **The buyer takes the price risk.** If the fund falls below their fixed price, borrowers may choose to default. Their cash also sits idle during the loan.
-- **If the buyer loses approval**, the lender is still repaid from the buyer's cash. The shares stay locked until they can be delivered.
+- **If the buyer loses approval**, the lender is still repaid from the buyer's cash. The shares stay locked until they can be delivered. Whoever sends that `settle` must raise the write limit above what the dry run suggests, or the network rejects it. The website and scripts do this for you.
 - **There is no grace period.** One second late is a default.
-- **New loans share one counter.** If two people open something at the same moment, one transaction can fail without moving money. The website and scripts retry automatically.
 
 ## License
 

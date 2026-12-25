@@ -1,7 +1,7 @@
 import { contractUrl, ledgerTime, txUrl } from './chain.js'
 import {
-  ONE, balances, borrow, getLoan, ids, postBid, postOffer, quote, repay, setUpPeople, settle,
-  show, tryToMoveLocked, withdraw,
+  ONE, STATUS, balances, borrow, deliver, getLoan, ids, loseApproval, postBid, postOffer, quote,
+  regainApproval, repay, setUpPeople, settle, show, tryToMoveLocked, withdraw,
 } from './lenora.js'
 
 const $ = (id) => document.getElementById(id)
@@ -9,7 +9,7 @@ const TERMS = { interestBps: 100, feeBps: 50, price: (98n * ONE) / 100n }
 const TERM = 120
 const TOTAL = 1_000n * ONE
 
-// stage: start -> choose -> open -> closed
+// stage: start -> choose -> open -> closed, or open -> waiting -> closed
 const state = {
   stage: 'start', people: null, offers: null, loan: null, loanId: null, skew: 0, ending: null, moved: false,
   shares: 600, dollars: 550, wallets: {}, log: [], busy: '',
@@ -58,7 +58,8 @@ function drawWallet() {
   $('cash').textContent = mine.cash === null ? '' : usd(mine.cash)
   $('tally').replaceChildren(
     el('strong', { textContent: `${whole(mine.shares)} fund shares` }),
-    mine.locked > 0n ? `, all still yours. ${whole(mine.locked)} are locked, ${whole(mine.free)} are free.`
+    state.stage === 'waiting' ? ` in your wallet. The ${whole(mine.locked)} locked ones now belong to the buyer.`
+      : mine.locked > 0n ? `, all still yours. ${whole(mine.locked)} are locked, ${whole(mine.free)} are free.`
       : `${mine.shares < TOTAL ? ' left' : ''}, all free to move.`,
   )
 }
@@ -122,11 +123,27 @@ function openPanel() {
     el('h2', { textContent: `Repay ${usd(loan.due)} before the clock runs out` }),
     el('p', { id: 'clock', className: 'clock', role: 'timer' }),
     el('div', { className: 'actions' },
-      button('Try to move a locked share', tryMove, true),
+      // Without approval, a move to the buyer would be refused for a different reason.
+      ...(state.wallets.buyer.approved ? [
+        button('Try to move a locked share', tryMove, true),
+        button('Make the buyer lose approval', dropBuyer, true),
+      ] : []),
       button(`Repay ${usd(loan.due)}`, repayLoan)),
-    note(state.moved
+    note(!state.wallets.buyer.approved
+      ? 'The buyer can’t receive shares now. Let the clock run out to see who gets hurt.'
+      : state.moved
       ? 'Stellar refused the move. The failed transaction is in your list below.'
       : 'Or don’t repay, and see what happens at zero.'),
+  ]
+}
+
+function waitingPanel() {
+  const q = quote({ shares: state.loan.shares, principal: state.loan.principal, ...TERMS })
+  return [
+    el('h2', { textContent: 'The lender is repaid. The shares are waiting.' }),
+    el('dl', { className: 'sums' }, sum('Lender received', usd(q.due)), sum('Left over, paid to you', usd(q.surplus))),
+    el('p', { textContent: `The buyer already paid, but can’t receive shares without the issuer’s approval. The ${whole(state.loan.shares)} shares stay locked for them.` }),
+    button('Approve the buyer and deliver', deliverShares),
   ]
 }
 
@@ -153,6 +170,7 @@ const PANELS = {
   ],
   choose: chooser,
   open: openPanel,
+  waiting: waitingPanel,
   closed: closedPanel,
 }
 
@@ -271,13 +289,28 @@ const repayLoan = () => during('Repaying and unlocking…', async () => {
 })
 
 const closeOverdue = () => during('Closing the overdue loan…', async () => {
-  record('Shares went to the buyer and the lender was repaid', await settle(state.people.lender, state.loanId))
-  await finish('default')
+  const result = await settle(state.people.lender, state.loanId)
+  const { status } = await getLoan(id('borrower'), state.loanId)
+  const waiting = STATUS[status] === 'Awaiting delivery'
+  record(waiting ? 'The lender was repaid and the shares stayed locked' : 'Shares went to the buyer and the lender was repaid', result)
+  await finish('default', waiting ? 'waiting' : 'closed')
 })
 
-async function finish(ending) {
-  state.ending = ending
+const dropBuyer = () => during('Removing the buyer’s approval…', async () => {
+  record('The buyer lost the issuer’s approval', await loseApproval(state.people.buyer))
+  await refresh()
+})
+
+const deliverShares = () => during('Delivering the shares…', async () => {
+  record('The buyer was approved again', await regainApproval(state.people.buyer))
+  record('Shares went to the buyer', await deliver(state.people.lender, state.loanId))
   state.stage = 'closed'
+  await refresh()
+})
+
+async function finish(ending, stage = 'closed') {
+  state.ending = ending
+  state.stage = stage
   const { lender, buyer, borrower } = state.people
   const [a, b, c] = await Promise.all([
     withdraw(lender), withdraw(buyer), ending === 'default' ? withdraw(borrower) : null,

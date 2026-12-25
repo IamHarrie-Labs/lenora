@@ -8,7 +8,7 @@ use soroban_sdk::{
 };
 use test_dollar::{TestDollar, TestDollarClient};
 
-use crate::{Lenora, LenoraClient, LenoraError, Status};
+use crate::{Id, Lenora, LenoraClient, LenoraError, Status};
 
 const ONE: i128 = 10_000_000;
 const TERM: u64 = 3_600;
@@ -60,7 +60,7 @@ fn world() -> World {
 }
 
 impl World {
-    fn post(&self) -> (u32, u32) {
+    fn post(&self) -> (Id, Id) {
         (
             self.lenora.post_offer(&self.lender, &(1_000 * ONE), &100, &TERM),
             self.lenora.post_bid(&self.buyer, &(1_000 * ONE), &(98 * ONE / 100), &50),
@@ -68,7 +68,7 @@ impl World {
     }
 
     /// 100 shares for 90 dollars: 90.9 owed, 98 covered, 0.49 fee.
-    fn open(&self) -> u32 {
+    fn open(&self) -> Id {
         let (offer, bid) = self.post();
         self.lenora.borrow(&self.borrower, &offer, &bid, &(100 * ONE), &(90 * ONE))
     }
@@ -346,19 +346,29 @@ fn bad_input_is_refused() {
     w.fund.set_address_frozen(&w.borrower, &true, &w.issuer);
     assert_fails!(borrow(&w.borrower, &ONE, &(ONE / 2)), WalletFrozen);
     assert_fails!(w.lenora.try_withdraw(l), NothingToWithdraw);
-    assert_fails!(w.lenora.try_repay(&99), NotFound);
+    assert_fails!(w.lenora.try_repay(&Id { owner: w.borrower.clone(), n: 99 }), NotFound);
 }
 
 #[test]
 fn cancelling_returns_only_unused_cash() {
     let w = world();
-    let id = w.open();
-    w.lenora.cancel_offer(&1);
-    w.lenora.cancel_bid(&2);
+    let (offer, bid) = w.post();
+    let id = w.lenora.borrow(&w.borrower, &offer, &bid, &(100 * ONE), &(90 * ONE));
+    w.lenora.cancel_offer(&offer);
+    w.lenora.cancel_bid(&bid);
     assert_eq!(w.cash.balance(&w.lender), 910 * ONE);
     assert_eq!(w.cash.balance(&w.buyer), 902 * ONE);
-    assert_fails!(w.lenora.try_cancel_offer(&1), NotFound);
+    assert_fails!(w.lenora.try_cancel_offer(&offer), NotFound);
     w.lenora.repay(&id);
+}
+
+#[test]
+fn everyone_counts_their_own_loans() {
+    let w = world();
+    let (offer, bid) = w.post();
+    let ids = [1, 2].map(|_| w.lenora.borrow(&w.borrower, &offer, &bid, &ONE, &(ONE / 2)));
+    assert_eq!((offer.n, bid.n, ids[0].n, ids[1].n), (1, 1, 1, 2));
+    assert_eq!((offer.owner, bid.owner, &ids[0].owner), (w.lender, w.buyer, &w.borrower));
 }
 
 // ---- Who must sign ----
@@ -384,7 +394,7 @@ fn nobody_can_act_for_someone_else() {
 fn the_token_also_wants_the_borrowers_signature_for_the_lock() {
     let w = world();
     let (offer, bid) = w.post();
-    let args = (&w.borrower, offer, bid, 100 * ONE, 90 * ONE).into_val(&w.e);
+    let args = (&w.borrower, &offer, &bid, 100 * ONE, 90 * ONE).into_val(&w.e);
     let lock = |amount: i128| MockAuthInvoke {
         contract: &w.fund.address,
         fn_name: "freeze_partial_tokens",
@@ -442,12 +452,12 @@ fn random_histories_never_lose_or_create_cash() {
                     let _ = w.lenora.try_repay(&loans[next(loans.len() as u64) as usize]);
                 }
                 4 | 7 if !loans.is_empty() => {
-                    let id = loans[next(loans.len() as u64) as usize];
-                    let _ = w.lenora.try_settle(&id);
+                    let id = &loans[next(loans.len() as u64) as usize];
+                    let _ = w.lenora.try_settle(id);
                 }
                 8 if !loans.is_empty() => {
-                    let id = loans[next(loans.len() as u64) as usize];
-                    let _ = w.lenora.try_deliver(&id);
+                    let id = &loans[next(loans.len() as u64) as usize];
+                    let _ = w.lenora.try_deliver(id);
                 }
                 5 => w.e.ledger().with_mut(|l| l.timestamp += next(2 * TERM)),
                 6 if next(2) == 0 => w.rules.revoke(&w.buyer, &w.issuer),

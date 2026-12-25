@@ -13,6 +13,9 @@ export const addr = (a) => new Address(a).toScVal()
 export const i128 = (n) => nativeToScVal(n, { type: 'i128' })
 export const u32 = (n) => nativeToScVal(n, { type: 'u32' })
 export const u64 = (n) => nativeToScVal(n, { type: 'u64' })
+/** Names an offer, bid or loan: who opened it, and their own running count. */
+export const idOf = ({ owner, n }) =>
+  nativeToScVal({ n, owner }, { type: { n: ['symbol', 'u32'], owner: ['symbol', 'address'] } })
 export const str = (s) => nativeToScVal(s, { type: 'string' })
 export const sym = (s) => nativeToScVal(s, { type: 'symbol' })
 
@@ -46,7 +49,7 @@ export async function fund(publicKey) {
 const builder = (account) =>
   new TransactionBuilder(account, { fee: FEE, networkPassphrase: Networks.TESTNET }).setTimeout(60)
 
-const invokeOp = (contract, fn, args, auth) =>
+export const invokeOp = (contract, fn, args, auth) =>
   Operation.invokeContractFunction({ contract, function: fn, args, auth })
 
 /** Error with the contract's error number, when there is one. */
@@ -73,19 +76,28 @@ async function sendAndWait(tx, key) {
   return { hash: sent.hash, result }
 }
 
+function allowMoreWrites(sim, bytes) {
+  const { instructions, diskReadBytes, writeBytes } = sim.transactionData.build().resources
+  sim.transactionData.setResources(instructions, diskReadBytes, writeBytes + bytes)
+  // Enough for the extra bytes. The network refunds none of it, but it's 0.01 XLM.
+  sim.minResourceFee = String(BigInt(sim.minResourceFee) + 100_000n)
+}
+
 /**
  * Simulate, sign and submit any single operation. Returns { hash, value }.
  *
- * If someone else's transaction lands between the dry run and ours, ours can
- * fail because the records it touches have moved (new loans take the next free
- * number). A failed transaction changes nothing, so it is safe to try again. A
- * call that breaks a rule fails its dry run instead, and isn't retried.
+ * The ledger can change between the dry run and the real thing. A transaction
+ * that fails for that reason changes nothing, so it is safe to try again. A call
+ * that breaks a rule fails its dry run instead, and isn't retried.
+ *
+ * `spareWriteBytes` raises the write limit the dry run suggests; see `settle`.
  */
-export async function submit(key, op) {
+export async function submit(key, op, { spareWriteBytes = 0 } = {}) {
   for (let attempt = 1; ; attempt++) {
     const tx = builder(await server.getAccount(key.publicKey())).addOperation(op).build()
     const sim = await server.simulateTransaction(tx)
     if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
+    if (spareWriteBytes) allowMoreWrites(sim, spareWriteBytes)
     const { hash, result } = await sendAndWait(rpc.assembleTransaction(tx, sim).build(), key)
     if (result.status === 'SUCCESS') {
       return { hash, value: result.returnValue ? scValToNative(result.returnValue) : undefined }

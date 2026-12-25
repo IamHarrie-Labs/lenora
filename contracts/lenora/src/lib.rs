@@ -56,6 +56,17 @@ pub enum LenoraError {
     NothingToWithdraw = 15,
 }
 
+/// Names an offer, bid or loan by who opened it and their own running count.
+///
+/// A single shared counter would make people who act at the same moment collide,
+/// because each transaction declares the records it touches in advance.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Id {
+    pub owner: Address,
+    pub n: u32,
+}
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Offer {
@@ -119,10 +130,11 @@ pub struct Config {
 #[contracttype]
 enum Key {
     Config,
-    NextId,
-    Offer(u32),
-    Bid(u32),
-    Loan(u32),
+    /// How many offers, bids and loans someone has opened.
+    Opened(Address),
+    Offer(Id),
+    Bid(Id),
+    Loan(Id),
     /// Shares locked across all of a borrower's unfinished loans.
     Locked(Address),
     /// Cash owed to someone, waiting for them to withdraw.
@@ -132,18 +144,14 @@ enum Key {
 #[contractevent]
 pub struct OfferPosted {
     #[topic]
-    pub id: u32,
-    #[topic]
-    pub lender: Address,
+    pub id: Id,
     pub cash: i128,
 }
 
 #[contractevent]
 pub struct BidPosted {
     #[topic]
-    pub id: u32,
-    #[topic]
-    pub buyer: Address,
+    pub id: Id,
     pub cash: i128,
     pub price: i128,
 }
@@ -151,9 +159,7 @@ pub struct BidPosted {
 #[contractevent]
 pub struct LoanOpened {
     #[topic]
-    pub id: u32,
-    #[topic]
-    pub borrower: Address,
+    pub id: Id,
     pub shares: i128,
     pub principal: i128,
     pub due: i128,
@@ -163,13 +169,13 @@ pub struct LoanOpened {
 #[contractevent]
 pub struct LoanRepaid {
     #[topic]
-    pub id: u32,
+    pub id: Id,
 }
 
 #[contractevent]
 pub struct LoanDefaulted {
     #[topic]
-    pub id: u32,
+    pub id: Id,
     /// Shares the buyer paid for.
     pub shares: i128,
     pub paid_to_lender: i128,
@@ -180,7 +186,7 @@ pub struct LoanDefaulted {
 #[contractevent]
 pub struct SharesDelivered {
     #[topic]
-    pub id: u32,
+    pub id: Id,
 }
 
 #[contract]
@@ -190,7 +196,6 @@ pub struct Lenora;
 impl Lenora {
     pub fn __constructor(e: &Env, fund: Address, cash: Address) {
         e.storage().instance().set(&Key::Config, &Config { fund, cash });
-        e.storage().instance().set(&Key::NextId, &1u32);
     }
 
     // ---- Lender ----
@@ -202,24 +207,24 @@ impl Lenora {
         cash: i128,
         interest_bps: u32,
         term_secs: u64,
-    ) -> u32 {
+    ) -> Id {
         lender.require_auth();
         require_positive(e, cash);
         require_fee(e, interest_bps);
         if !(MIN_TERM..=MAX_TERM).contains(&term_secs) {
             panic_with_error!(e, LenoraError::TermOutOfRange);
         }
-        let id = next_id(e);
+        let id = next_id(e, &lender);
         let offer = Offer { lender: lender.clone(), cash, interest_bps, term_secs };
-        put(e, &Key::Offer(id), &offer);
+        put(e, &Key::Offer(id.clone()), &offer);
         cash_client(e).transfer(&lender, e.current_contract_address(), &cash);
-        OfferPosted { id, lender, cash }.publish(e);
+        OfferPosted { id: id.clone(), cash }.publish(e);
         id
     }
 
     /// Take back whatever nobody has borrowed yet.
-    pub fn cancel_offer(e: &Env, id: u32) {
-        let offer = Self::offer(e, id);
+    pub fn cancel_offer(e: &Env, id: Id) {
+        let offer = Self::offer(e, id.clone());
         offer.lender.require_auth();
         e.storage().persistent().remove(&Key::Offer(id));
         cash_client(e).transfer(&e.current_contract_address(), &offer.lender, &offer.cash);
@@ -228,21 +233,21 @@ impl Lenora {
     // ---- Buyer ----
 
     /// Lock `cash` as a promise to buy shares at `price` if a borrower defaults.
-    pub fn post_bid(e: &Env, buyer: Address, cash: i128, price: i128, fee_bps: u32) -> u32 {
+    pub fn post_bid(e: &Env, buyer: Address, cash: i128, price: i128, fee_bps: u32) -> Id {
         buyer.require_auth();
         require_positive(e, cash);
         require_positive(e, price);
         require_fee(e, fee_bps);
-        let id = next_id(e);
-        put(e, &Key::Bid(id), &Bid { buyer: buyer.clone(), cash, price, fee_bps });
+        let id = next_id(e, &buyer);
+        put(e, &Key::Bid(id.clone()), &Bid { buyer: buyer.clone(), cash, price, fee_bps });
         cash_client(e).transfer(&buyer, e.current_contract_address(), &cash);
-        BidPosted { id, buyer, cash, price }.publish(e);
+        BidPosted { id: id.clone(), cash, price }.publish(e);
         id
     }
 
     /// Take back whatever isn't backing a loan.
-    pub fn cancel_bid(e: &Env, id: u32) {
-        let bid = Self::bid(e, id);
+    pub fn cancel_bid(e: &Env, id: Id) {
+        let bid = Self::bid(e, id.clone());
         bid.buyer.require_auth();
         e.storage().persistent().remove(&Key::Bid(id));
         cash_client(e).transfer(&e.current_contract_address(), &bid.buyer, &bid.cash);
@@ -255,17 +260,17 @@ impl Lenora {
     pub fn borrow(
         e: &Env,
         borrower: Address,
-        offer_id: u32,
-        bid_id: u32,
+        offer_id: Id,
+        bid_id: Id,
         shares: i128,
         principal: i128,
-    ) -> u32 {
+    ) -> Id {
         borrower.require_auth();
         require_positive(e, shares);
         require_positive(e, principal);
 
-        let mut offer = Self::offer(e, offer_id);
-        let mut bid = Self::bid(e, bid_id);
+        let mut offer = Self::offer(e, offer_id.clone());
+        let mut bid = Self::bid(e, bid_id.clone());
         if borrower == bid.buyer {
             panic_with_error!(e, LenoraError::BorrowerIsBuyer);
         }
@@ -299,7 +304,7 @@ impl Lenora {
         put(e, &Key::Bid(bid_id), &bid);
         add_credit(e, &bid.buyer, fee);
 
-        let id = next_id(e);
+        let id = next_id(e, &borrower);
         let deadline = e.ledger().timestamp() + offer.term_secs;
         let loan = Loan {
             borrower: borrower.clone(),
@@ -313,7 +318,7 @@ impl Lenora {
             deadline,
             status: Status::Open,
         };
-        put(e, &Key::Loan(id), &loan);
+        put(e, &Key::Loan(id.clone()), &loan);
         let locked = Self::locked(e, borrower.clone()) + shares;
         put(e, &Key::Locked(borrower.clone()), &locked);
 
@@ -322,7 +327,7 @@ impl Lenora {
             panic_with_error!(e, LenoraError::LockBroken);
         }
         cash_client(e).transfer(&e.current_contract_address(), &borrower, &(principal - fee));
-        LoanOpened { id, borrower, shares, principal, due, deadline }.publish(e);
+        LoanOpened { id: id.clone(), shares, principal, due, deadline }.publish(e);
         id
     }
 
@@ -330,15 +335,15 @@ impl Lenora {
     ///
     /// The lender and buyer are credited rather than paid directly, so neither
     /// can block a repayment by refusing to receive cash.
-    pub fn repay(e: &Env, loan_id: u32) {
-        let mut loan = Self::loan(e, loan_id);
+    pub fn repay(e: &Env, loan_id: Id) {
+        let mut loan = Self::loan(e, loan_id.clone());
         loan.borrower.require_auth();
         require_open(e, &loan);
         if e.ledger().timestamp() >= loan.deadline {
             panic_with_error!(e, LenoraError::DeadlinePassed);
         }
         loan.status = Status::Repaid;
-        put(e, &Key::Loan(loan_id), &loan);
+        put(e, &Key::Loan(loan_id.clone()), &loan);
         add_credit(e, &loan.lender, loan.due);
         add_credit(e, &loan.buyer, loan.cover);
 
@@ -355,8 +360,8 @@ impl Lenora {
     /// borrower's wallet. The lender is repaid first and the borrower gets the
     /// rest. If the issuer removed some of the shares, the buyer doesn't pay for
     /// them, so that loss falls on the lender.
-    pub fn settle(e: &Env, loan_id: u32) {
-        let mut loan = Self::loan(e, loan_id);
+    pub fn settle(e: &Env, loan_id: Id) {
+        let mut loan = Self::loan(e, loan_id.clone());
         require_open(e, &loan);
         if e.ledger().timestamp() < loan.deadline {
             panic_with_error!(e, LenoraError::DeadlineNotReached);
@@ -395,7 +400,7 @@ impl Lenora {
         }
         loan.shares = shares;
         loan.cover = 0;
-        put(e, &Key::Loan(loan_id), &loan);
+        put(e, &Key::Loan(loan_id.clone()), &loan);
         LoanDefaulted {
             id: loan_id,
             shares,
@@ -408,8 +413,8 @@ impl Lenora {
 
     /// Hand over shares that couldn't move when the loan was settled. Anyone can
     /// call this once the cause is fixed.
-    pub fn deliver(e: &Env, loan_id: u32) {
-        let mut loan = Self::loan(e, loan_id);
+    pub fn deliver(e: &Env, loan_id: Id) {
+        let mut loan = Self::loan(e, loan_id.clone());
         if loan.status != Status::AwaitingDelivery {
             panic_with_error!(e, LenoraError::NothingToDeliver);
         }
@@ -423,7 +428,7 @@ impl Lenora {
         );
         finish_delivery(e, &loan.borrower, loan.shares, loan.shares, frozen_before);
         loan.status = Status::Defaulted;
-        put(e, &Key::Loan(loan_id), &loan);
+        put(e, &Key::Loan(loan_id.clone()), &loan);
         SharesDelivered { id: loan_id }.publish(e);
     }
 
@@ -445,15 +450,15 @@ impl Lenora {
         e.storage().instance().get(&Key::Config).unwrap()
     }
 
-    pub fn offer(e: &Env, id: u32) -> Offer {
+    pub fn offer(e: &Env, id: Id) -> Offer {
         get(e, &Key::Offer(id))
     }
 
-    pub fn bid(e: &Env, id: u32) -> Bid {
+    pub fn bid(e: &Env, id: Id) -> Bid {
         get(e, &Key::Bid(id))
     }
 
-    pub fn loan(e: &Env, id: u32) -> Loan {
+    pub fn loan(e: &Env, id: Id) -> Loan {
         get(e, &Key::Loan(id))
     }
 
@@ -503,11 +508,12 @@ fn cash_client(e: &Env) -> TokenClient<'_> {
     TokenClient::new(e, &Lenora::config(e).cash)
 }
 
-fn next_id(e: &Env) -> u32 {
-    let id: u32 = e.storage().instance().get(&Key::NextId).unwrap();
-    e.storage().instance().set(&Key::NextId, &(id + 1));
+fn next_id(e: &Env, owner: &Address) -> Id {
+    let key = Key::Opened(owner.clone());
+    let n = e.storage().persistent().get(&key).unwrap_or(0u32) + 1;
+    put(e, &key, &n);
     e.storage().instance().extend_ttl(59 * DAY_IN_LEDGERS, 60 * DAY_IN_LEDGERS);
-    id
+    Id { owner: owner.clone(), n }
 }
 
 fn get<T: soroban_sdk::TryFromVal<Env, soroban_sdk::Val>>(e: &Env, key: &Key) -> T {

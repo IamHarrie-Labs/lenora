@@ -1,5 +1,7 @@
 // The Lenora loan story, one function per step.
-import { addr, call, i128, newWallet, read, submitTransferAnyway, u32, u64 } from './chain.js'
+import {
+  addr, call, i128, idOf, invokeOp, newWallet, read, submit, submitTransferAnyway, u32, u64,
+} from './chain.js'
 import deployment from '../../deployments/testnet.json' with { type: 'json' }
 
 export const ids = deployment.contracts
@@ -45,16 +47,29 @@ export const postBid = (buyer, { cash, price, feeBps }) =>
   call(buyer, ids.lenora, 'post_bid', addr(buyer.publicKey()), i128(cash), i128(price), u32(feeBps))
 
 export const borrow = (borrower, { offer, bid, shares, principal }) =>
-  call(borrower, ids.lenora, 'borrow', addr(borrower.publicKey()), u32(offer), u32(bid), i128(shares), i128(principal))
+  call(borrower, ids.lenora, 'borrow', addr(borrower.publicKey()), idOf(offer), idOf(bid), i128(shares), i128(principal))
 
 export const tryToMoveLocked = (borrower, to, amount) =>
   submitTransferAnyway(borrower, ids.fund, to, amount)
 
-export const repay = (borrower, loan) => call(borrower, ids.lenora, 'repay', u32(loan))
-export const settle = (anyone, loan) => call(anyone, ids.lenora, 'settle', u32(loan))
+export const repay = (borrower, loan) => call(borrower, ids.lenora, 'repay', idOf(loan))
+
+/**
+ * If the buyer can't receive the shares, the token rolls the delivery back and
+ * the loan still closes. The network charges for the records that attempt
+ * touched, but the dry run leaves them out, so ask for more room than it says.
+ */
+export const settle = (anyone, loan) =>
+  submit(anyone, invokeOp(ids.lenora, 'settle', [idOf(loan)]), { spareWriteBytes: 1_000 })
+
+export const deliver = (anyone, loan) => call(anyone, ids.lenora, 'deliver', idOf(loan))
 export const withdraw = (who) => call(who, ids.lenora, 'withdraw', addr(who.publicKey()))
 
-export const getLoan = (from, id) => read(from, ids.lenora, 'loan', u32(id))
+/** The buyer drops their own approval, or gets it back, from the demo faucet. */
+export const loseApproval = (who) => call(who, ids.faucet, 'leave', addr(who.publicKey()))
+export const regainApproval = (who) => call(who, ids.faucet, 'approve', addr(who.publicKey()))
+
+export const getLoan = (from, id) => read(from, ids.lenora, 'loan', idOf(id))
 
 export async function balances(who) {
   const a = addr(who)

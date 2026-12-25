@@ -11,6 +11,7 @@ pub const SHARES: i128 = 1_000 * 10_000_000;
 #[contractclient(name = "RulesClient")]
 pub trait Rules {
     fn approve(e: Env, holder: Address, operator: Address);
+    fn revoke(e: Env, holder: Address, operator: Address);
 }
 
 #[contracttype]
@@ -33,6 +34,13 @@ impl DemoFaucet {
     pub fn approve(e: &Env, to: Address) {
         let rules: Address = e.storage().instance().get(&Key::Rules).unwrap();
         RulesClient::new(e, &rules).approve(&to, &e.current_contract_address());
+    }
+
+    /// Drop your own approval, to see what a loan does when its buyer loses theirs.
+    pub fn leave(e: &Env, who: Address) {
+        who.require_auth();
+        let rules: Address = e.storage().instance().get(&Key::Rules).unwrap();
+        RulesClient::new(e, &rules).revoke(&who, &e.current_contract_address());
     }
 
     /// Approve `to` and give them 1,000 test shares.
