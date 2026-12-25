@@ -9,6 +9,8 @@
 
 Lenora is a lending contract for tokenized funds on Stellar. Your shares lock in your own wallet and the dollars arrive in the same transaction. Repay and they unlock. Miss the deadline and they go to a buyer the fund's issuer approved, who has already locked the cash.
 
+**Try it: [uselenora.vercel.app](https://uselenora.vercel.app)**. No wallet or sign-up needed.
+
 Built for Stellar Hacks: Full Orbit. It runs on **Stellar testnet** with a test fund and a test dollar. No real issuer is involved, and it has not been audited.
 
 ## See it work
@@ -22,7 +24,7 @@ npm run demo
 
 In about four minutes, this opens three real loans on testnet. One is repaid and two default, one of them after the buyer loses the issuer's approval. It also misses a loan from an ordinary lender, to show what goes wrong without Lenora. It checks every balance, prints a link for every transaction, and exits with an error if anything is off.
 
-To click through it yourself, run `npm run dev` and open http://localhost:5199. The page also puts the same missed loan side by side: the ordinary lender gets nothing, and the Lenora lender is paid in full.
+To click through it yourself, open [uselenora.vercel.app](https://uselenora.vercel.app), or run `npm run dev` and open http://localhost:5199. The page also puts the same missed loan side by side: the ordinary lender gets nothing, and the Lenora lender is paid in full.
 
 Judging this? [JUDGES.md](JUDGES.md) maps each claim to its proof.
 

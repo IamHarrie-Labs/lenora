@@ -1,10 +1,10 @@
 target/
 node_modules/
 dist/
-.env
 .demo/
 test_snapshots/
 PLAN.md
 SUBMISSION.md
 brand/concepts*
 .vercel
+.env*
