@@ -22,17 +22,19 @@ function useAccount(signer) {
   const [state, setState] = useState({ status: 'loading' })
   const [busy, setBusy] = useState(null)
   const [notice, setNotice] = useState(null)
-  const me = signer?.publicKey(), turn = useRef(0)
+  const me = signer?.publicKey(), turn = useRef(0), shown = useRef(0)
 
   const refresh = useCallback(async () => {
     if (!me) return
     const mine = ++turn.current
+    // Answers can arrive out of order. Show each one unless a newer one is already up.
+    const newest = () => mine > shown.current && Boolean(shown.current = mine)
     try {
       const exists = await server.getAccount(me).then(() => true, (e) => { if (/not found/i.test(e.message)) return false; throw e })
       const [mineNow, market] = await Promise.all([exists ? balances(me) : null, readMarket(me)])
-      if (mine === turn.current) setState({ status: exists ? 'ready' : 'new', wallet: mineNow, market })
+      if (newest()) setState({ status: exists ? 'ready' : 'new', wallet: mineNow, market })
     } catch (e) {
-      if (mine === turn.current) setState((s) => (s.wallet ? { ...s, stale: true } : { status: 'failed', error: explain(e) }))
+      if (newest()) setState((s) => (s.wallet ? { ...s, stale: true } : { status: 'failed', error: explain(e) }))
     }
   }, [me])
 
@@ -49,12 +51,12 @@ function useAccount(signer) {
     setBusy(doing); setNotice(null)
     try {
       const result = await work((step) => setBusy(step))
-      setNotice({ good: true, text: done, hash: result?.hash })
       await refresh()
+      setNotice({ good: true, text: done, hash: result?.hash })
       return result ?? true
     } catch (e) {
-      setNotice({ good: false, text: explain(e), hash: e?.hash })
       await refresh()
+      setNotice({ good: false, text: explain(e), hash: e?.hash })
     } finally { setBusy(null) }
   }, [busy, refresh])
 
