@@ -1,1 +1,12 @@
-demo-video
+target/
+node_modules/
+dist/
+.demo/
+test_snapshots/
+PLAN.md
+SUBMISSION.md
+brand/concepts*
+.vercel
+.env*
+demo-video/
+.claude/
