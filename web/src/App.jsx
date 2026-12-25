@@ -11,7 +11,7 @@ import { Settings } from './Settings.jsx'
 import { Activity, Back, Lend } from './Desk.jsx'
 import { explain } from './terms.js'
 import { Icon, Mark, TxLink, usd } from './ui.jsx'
-import { connectPractice, disconnect, resume } from './wallets.js'
+import { disconnect, resume } from './wallets.js'
 
 const TABS = [['/app', 'Portfolio', 'shell'], ['/app/lend', 'Lend', 'lend'], ['/app/buy', 'Buy', 'buy'], ['/app/activity', 'Activity', 'activity']]
 const REFRESH = 12_000
@@ -63,15 +63,15 @@ function useAccount(signer) {
   return { ...state, me, signer, busy, notice, clear: () => setNotice(null), run, refresh }
 }
 
-/** A new demo wallet fills itself, while the person looks around. */
+/** On testnet a new wallet is opened, approved and funded, while the person looks around. */
 function Setup({ account }) {
   const { status, me, run, busy, notice } = account
-  const start = () => run('Setting up your demo wallet', 'You’re ready. You have 1,000 shares and $1,000.', () => getTestFunds(me, { isNew: status === 'new' }))
+  const start = () => run('Setting up your account', 'Your account is ready.', () => getTestFunds(me, { isNew: status === 'new' }))
   const began = useRef(false)
   useEffect(() => { if (!began.current) { began.current = true; start() } }, [])
   return (
     <section className="collect" role="status">
-      <p>{busy || !notice ? <><b>1,000 shares and $1,000</b> are on their way to your demo wallet. It takes about ten seconds, and you can look around meanwhile.</> : 'Your demo wallet isn’t ready yet.'}</p>
+      <p>{busy || !notice ? <><b>Welcome to Lenora.</b> We’re setting up your account with 1,000 shares and $1,000. It takes about ten seconds.</> : 'Your account isn’t ready yet.'}</p>
       {!busy && notice && !notice.good && <button type="button" className="button" onClick={start}>Try again</button>}
     </section>
   )
@@ -92,7 +92,7 @@ function Notice({ account }) {
   useEffect(() => { if (notice?.good) { const t = setTimeout(clear, 9000); return () => clearTimeout(t) } }, [notice])
   return (
     <div className="notices" aria-live="polite">
-      {busy && <p className="toast"><i className="spin" />{busy}{account.signer.kind !== 'practice' && <small>Approve it in {account.signer.name}</small>}</p>}
+      {busy && <p className="toast"><i className="spin" />{busy}{!account.settingUp && <small>Approve it in {account.signer.name}</small>}</p>}
       {!busy && notice && <p className={notice.good ? 'toast' : 'toast bad'} role={notice.good ? undefined : 'alert'}>{notice.text}{notice.hash && <TxLink hash={notice.hash} />}<button type="button" className="icon-button" aria-label="Dismiss" title="Dismiss" onClick={clear}><Icon name="close" /></button></p>}
     </div>
   )
@@ -123,7 +123,7 @@ function Collect({ account }) {
   )
 }
 
-function Desk({ path, signer, onLeave, onFresh }) {
+function Desk({ path, signer, onLeave }) {
   const [settings, setSettings] = useState(false), [name, setName] = useName(signer.publicKey())
   const live = { ...useAccount(signer), name, setName, openSettings: () => setSettings(true) }
   const Screen = { '/app/lend': Lend, '/app/buy': Back, '/app/back': Back, '/app/activity': Activity, '/app/profile': Profile }[path] ?? Portfolio
@@ -142,7 +142,7 @@ function Desk({ path, signer, onLeave, onFresh }) {
         {wallet && <><AddDollar account={account} /><Collect account={account} /><Screen account={account} /></>}
         {!empty && status === 'new' && <section className="setup"><h1>This wallet has no XLM.</h1><p>Send it a little XLM to open the account, then come back.</p></section>}
       </main>
-      <Settings account={account} open={settings} onClose={() => setSettings(false)} onLeave={onLeave} onFresh={onFresh} />
+      <Settings account={account} open={settings} onClose={() => setSettings(false)} onLeave={onLeave} />
       <Notice account={account} />
     </div>
   )
@@ -152,5 +152,5 @@ export default function App({ path }) {
   const [signer, setSigner] = useState(isLive ? resume : null)
   const leave = () => { disconnect(); setSigner(null) }
   // Nothing behind this door loads until a wallet is connected.
-  return signer ? <Desk key={signer.publicKey()} path={path} signer={signer} onLeave={leave} onFresh={() => setSigner(connectPractice({ fresh: true }))} /> : <Gate onEnter={setSigner} />
+  return signer ? <Desk key={signer.publicKey()} path={path} signer={signer} onLeave={leave} /> : <Gate onEnter={setSigner} />
 }

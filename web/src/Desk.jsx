@@ -1,31 +1,16 @@
 // The lender's and buyer's screens, and everyone's history.
 import { useState } from 'react'
-import { cancelBid, cancelOffer, getTestDollars, ONE, postBid, postOffer, regainApproval } from './lenora.js'
+import { cancelBid, cancelOffer, ONE, postBid, postOffer, regainApproval } from './lenora.js'
 import { idKey } from './market.js'
 import { isTest } from './network.js'
 import { Loans } from './Portfolio.jsx'
-import { borrowAsStandIn } from './stand-in.js'
-import { buyers, lengths, mostFor } from './terms.js'
 import { Choices, dayTime, Empty, Field, Icon, parse, part, percent, plain, term, TxLink, units, usd } from './ui.jsx'
 
 const DAY = 86_400n
 const SMALL = 20n * ONE // other people’s leftovers below this stay out of the lists
 const bpsOf = (text) => { const n = parse(text); return n === null ? null : Number(n / 100_000n) }
 
-function Cash({ account }) {
-  const { wallet, run, signer, busy } = account
-  return (
-    <p className="cash-line">You have <b>{usd(wallet.cash)}</b>
-      {isTest && <button type="button" className="link" disabled={Boolean(busy)} onClick={() => run('Adding demo dollars', 'Added $10,000.', () => getTestDollars(signer, 10_000n * ONE))}><Icon name="plus" size={16} /> $10,000</button>}
-    </p>
-  )
-}
-
-/** Testnet only: send a demo borrower to an offer or bid, to see what happens next. */
-function TryIt({ account, offer, bid }) {
-  if (!isTest || !offer || !bid || mostFor(ONE, offer, bid) <= 0n) return null
-  return <button type="button" className="link" disabled={Boolean(account.busy)} onClick={() => account.run('A demo borrower is taking a loan', 'A loan is open against your money.', () => borrowAsStandIn(offer, bid))}>Try a borrower</button>
-}
+const Cash = ({ account }) => <p className="cash-line">You have <b>{usd(account.wallet.cash)}</b></p>
 
 function Standing({ title, rows, empty, head }) {
   return (
@@ -63,12 +48,11 @@ export function Lend({ account }) {
         <Field id="offer-rate" label="Interest for the whole loan" unit="%" value={rateText} onChange={setRate} error={rateError} hint={good ? `${usd(earn)} if all of it is borrowed` : 'Fixed when the loan opens'} />
         <Choices legend="Loan length" value={length} onChange={setLength} options={[...(isTest ? [300n] : []), 7n * DAY, 14n * DAY, 30n * DAY].map((t) => ({ value: t, title: term(t), note: good && t >= DAY ? `${percent(Math.round((bps * 365) / (Number(t) / 86_400)))} a year` : t < DAY ? 'Quick' : 'Fixed' }))} />
         <button className="button wide" disabled={!good || Boolean(busy)}>{busy ?? (good ? `Offer ${usd(cash)}` : 'Enter an amount')}</button>
-        <p className="note">If the issuer removes a borrower’s pledged shares, the lender carries that loss.</p>
       </form>
       {funded.length > 0 && yours}
       <Standing title="Offers in the market" head={['Available', 'Interest', 'Length', 'Lender', '']} empty={<Empty title="No offers yet">Be the first to lend.</Empty>}
         rows={offers.map((o) => <tr key={idKey(o.id)}><td>{usd(o.cash)}</td><td>{percent(o.interest_bps)}</td><td>{term(o.term_secs)}</td><td>{o.lender === me ? <b>You</b> : <code>{o.lender.slice(0, 4)}…{o.lender.slice(-4)}</code>}</td>
-          <td>{o.lender === me && o.cash > 0n && <><TryIt account={account} offer={o} bid={buyers(market.bids, me)[0]} /> <button type="button" className="link" disabled={Boolean(busy)} onClick={() => run('Taking your offer back', `${usd(o.cash)} is back in your wallet.`, () => cancelOffer(signer, o.id))}>Take back</button></>}</td></tr>)} />
+          <td>{o.lender === me && o.cash > 0n && <button type="button" className="link" disabled={Boolean(busy)} onClick={() => run('Taking your offer back', `${usd(o.cash)} is back in your wallet.`, () => cancelOffer(signer, o.id))}>Take back</button>}</td></tr>)} />
       {!funded.length && yours}
     </div>
   )
@@ -93,7 +77,7 @@ export function Back({ account }) {
   }
   return (
     <div className="desk">
-      <div className="desk-head"><h1>Get paid to stand by</h1><p>Lock cash behind other people’s loans and collect a fee on each. If a borrower defaults, you buy their shares at your price.</p></div>
+      <div className="desk-head"><h1>Get paid to stand by</h1><p>Lock cash behind other people’s loans and collect a fee on each. If a loan ends unpaid, you buy its shares at your price.</p></div>
       <form className="ticket" onSubmit={submit}>
         <h2>New bid</h2>
         {!wallet.approved && !account.settingUp && <div className="callout"><p>Only holders the fund’s issuer approved can buy its shares. This wallet isn’t approved.</p>
@@ -103,12 +87,12 @@ export function Back({ account }) {
         <Field id="bid-price" label="Price you’ll pay per share" unit="USD" value={priceText} onChange={setPrice} error={priceError} hint={cash > 0n && price > 0n ? `Buys up to ${units((cash * ONE) / price)} shares` : 'Fixed for every loan you back'} />
         <Field id="bid-fee" label="Your fee" unit="%" value={feeText} onChange={setFee} error={feeError} hint={good ? `${usd((cash * BigInt(fee)) / 10_000n)} each time all of it backs a loan` : 'Of the cash you lock for a loan'} />
         <button className="button wide" disabled={!good || Boolean(busy)}>{busy ?? (good ? `Lock ${usd(cash)}` : 'Enter an amount')}</button>
-        <p className="note">You must buy at this price on a default, even if the fund has fallen.</p>
+        <p className="note">If a loan ends unpaid, you buy its shares at this price.</p>
       </form>
       {backed.length > 0 && yours}
       <Standing title="Buyers in the market" head={['Cash ready', 'Price', 'Fee', 'Buyer', '']} empty={<Empty title="No buyers yet">Borrowing needs at least one.</Empty>}
         rows={bids.map((b) => <tr key={idKey(b.id)}><td>{usd(b.cash)}</td><td>{usd(b.price)}</td><td>{percent(b.fee_bps)}</td><td>{b.buyer === me ? <b>You</b> : <code>{b.buyer.slice(0, 4)}…{b.buyer.slice(-4)}</code>}</td>
-          <td>{b.buyer === me && b.cash > 0n && <><TryIt account={account} offer={lengths(market.offers, me)[0]} bid={b} /> <button type="button" className="link" disabled={Boolean(busy)} onClick={() => run('Taking your cash back', `${usd(b.cash)} is back in your wallet.`, () => cancelBid(signer, b.id))}>Take back</button></>}</td></tr>)} />
+          <td>{b.buyer === me && b.cash > 0n && <button type="button" className="link" disabled={Boolean(busy)} onClick={() => run('Taking your cash back', `${usd(b.cash)} is back in your wallet.`, () => cancelBid(signer, b.id))}>Take back</button>}</td></tr>)} />
       {!backed.length && yours}
     </div>
   )

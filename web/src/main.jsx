@@ -5,12 +5,12 @@ import { createRoot } from 'react-dom/client'
 import Home from './Home.jsx'
 import { Docs } from './Docs.jsx'
 import { Menu } from './Menu.jsx'
-import { Missing, Proof, Safety } from './Pages.jsx'
+import { Missing, Proof, Security } from './Pages.jsx'
 import { Mark } from './ui.jsx'
 
 const App = lazy(() => import('./App.jsx'))
 
-const PAGES = { '/': [Home, 'Lenora: borrow without letting go'], '/proof': [Proof, 'Proof · Lenora'], '/docs': [Docs, 'Docs · Lenora'], '/safety': [Safety, 'Safety · Lenora'], '/risks': [Safety, 'Safety · Lenora'] }
+const PAGES = { '/': [Home, 'Lenora: borrow without letting go'], '/proof': [Proof, 'Proof · Lenora'], '/docs': [Docs, 'Docs · Lenora'], '/security': [Security, 'Security · Lenora'], '/safety': [Security, 'Security · Lenora'] }
 const APP = { '/app': 'Portfolio', '/app/lend': 'Lend', '/app/buy': 'Buy', '/app/back': 'Buy', '/app/activity': 'Activity', '/app/profile': 'Profile' }
 const here = () => location.pathname.replace(/\/+$/, '') || '/'
 
@@ -25,7 +25,7 @@ function Site({ path, children }) {
       {children}
       <footer>
         <Mark dark height={40} />
-        <nav aria-label="Footer"><a href="/proof">Proof</a><a href="/safety">Safety</a><a href="/docs">Docs</a><a href="/app">Open app</a></nav>
+        <nav aria-label="Footer"><a href="/proof">Proof</a><a href="/security">Security</a><a href="/docs">Docs</a><a href="/app">Open app</a></nav>
         <p>Borrow without letting go.</p>
       </footer>
     </>

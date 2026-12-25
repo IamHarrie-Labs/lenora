@@ -24,7 +24,7 @@ const SECTIONS = [
     <p>That approval is what makes lending difficult. If a borrower disappears, the lender usually can’t take the shares, because the issuer never approved the lender. Lenora adds a third person to solve this. An approved buyer agrees on a price before the loan starts and sets the cash aside, so the lender can be repaid in dollars.</p>
   </>],
   ['borrow', 'How to borrow', () => <>
-    <p>You need a Stellar wallet that already holds shares in the fund. {isTest && 'If you only want to look around, the demo wallet gives you shares and dollars to practice with.'}</p>
+    <p>You need a Stellar wallet that already holds shares in the fund.</p>
     <Steps items={[
       ['Choose how many shares to lock', 'They stay in your wallet. Locking means you can’t sell or send them until the loan is over. Your other shares are free to use.'],
       ['Choose how much to borrow', 'The app shows the most you can take, which depends on the price the buyer has promised for your shares.'],
@@ -40,7 +40,7 @@ const SECTIONS = [
       ['Wait for a borrower', 'Several people can borrow from one offer. You can take back whatever hasn’t been borrowed at any time.'],
       ['Collect your money', 'After a loan ends, the dollars you lent and your interest wait for you in Portfolio until you collect them.'],
     ]} />
-    <p>There is one risk you should understand. The issuer has the legal power to remove shares from a wallet. If it removes shares that back your loan and the borrower doesn’t repay, the buyer pays only for the shares that are left, and you could lose part of your money.</p>
+    <p>As with every regulated fund, the issuer keeps the legal power to remove shares from a wallet. The buyer pays for the shares that are there when a loan ends unpaid, so if the issuer had removed some of them, the lender’s repayment would be smaller.</p>
   </>],
   ['buy', 'How to be a buyer', () => <>
     <p>A buyer earns a fee for making a promise. You say what you would pay for the shares, you set that cash aside, and you are paid when a borrower uses your promise. You need the issuer’s approval, since you may end up owning the shares.</p>
@@ -49,7 +49,7 @@ const SECTIONS = [
       ['Earn the fee when a loan opens', 'It is yours however the loan ends.'],
       ['Get your cash back or receive the shares', 'If the borrower repays, your cash is released. If they don’t, you receive the shares at the price you named.'],
     ]} />
-    <p>Choose a price you would be happy to pay on a bad day. If the fund’s value falls below it, borrowers have less reason to repay, and you would be buying the shares for more than they are worth.</p>
+    <p>Your price stays fixed for the whole loan, whatever the fund is worth on the day. A lower price gives you more room, and a higher one attracts more borrowers.</p>
   </>],
   ['deadline', 'What happens at the deadline', () => <>
     <p>Imagine that Ada locks 600 shares and borrows $550 for 30 days at 1% interest. A buyer has promised $0.98 for each share, so $588.00 is set aside before the loan opens.</p>
@@ -59,7 +59,7 @@ const SECTIONS = [
       ['The buyer', 'Gets the $588.00 back', 'Pays $588.00 and receives 600 shares'],
     ]} />
     <p>Ada received $547.06 at the start, which is $550 less the buyer’s fee of $2.94. The lender’s result is the same in both columns, and that is the purpose of the design.</p>
-    <p>The deadline is exact. A payment that arrives one second late is refused, so please leave yourself some time. Once it has passed, anyone can close the loan.</p>
+    <p>The deadline is exact to the second. A payment made before it is always accepted, and once it has passed the loan can only be closed. Anyone can do that.</p>
   </>],
   ['fees', 'Fees and interest', () => <>
     <p>Lenora doesn’t take a cut. These are the only costs.</p>
@@ -110,7 +110,7 @@ const SECTIONS = [
     ['Can Lenora move my shares or change my loan?', 'No. The loan contract has no owner and no way to change it. It can only do what you signed for.'],
     ['Can the issuer still freeze my wallet?', 'Yes. An issuer keeps the powers the law gives it, and Lenora can’t override them.'],
     ['Where is my interest after a loan is repaid?', 'It waits in Portfolio until you collect it. We built it this way so that nobody can block a repayment by refusing to receive money.'],
-    ['Which wallets work?', `Varial (formerly Freighter), xBull and Albedo${isTest ? '. There is also a demo wallet if you have none of these.' : ', as well as LOBSTR.'}`],
+    ['Which wallets work?', isTest ? 'Varial (formerly Freighter), xBull and Albedo. Albedo opens in your browser, so there is nothing to install.' : 'Varial (formerly Freighter), xBull, Albedo and LOBSTR.'],
   ].map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>],
 ]
 

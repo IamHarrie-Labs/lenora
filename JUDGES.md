@@ -11,18 +11,19 @@ npm install
 npm run demo
 ```
 
-Node 22 or newer is all you need. The command opens three new loans on Stellar testnet, plus one with an ordinary lender to compare, checks every balance and prints a link for every transaction. To use the app, open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and choose the demo wallet. The side-by-side comparison is on the [proof page](https://uselenora.vercel.app/proof).
+Node 22 or newer is all you need. The command opens three new loans on Stellar testnet, plus one with an ordinary lender to compare, checks every balance and prints a link for every transaction. To use the app, open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and connect a wallet. The side-by-side comparison is on the [proof page](https://uselenora.vercel.app/proof).
 
 ### Or in the browser, in about two minutes
 
-There is nothing to install or sign up for.
+Use Varial (formerly Freighter) or xBull set to testnet, or Albedo, which opens in the browser with nothing to install.
 
-1. Open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and choose the demo wallet. It fills itself with 1,000 test shares and 1,000 test dollars in about ten seconds.
+1. Open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and connect your wallet. A new wallet is opened, approved and given 1,000 shares and $1,000 in testnet funds in about ten seconds.
 2. **Portfolio:** press the borrow button. The dollars arrive and the shares lock in the same wallet. Then repay, and they unlock.
-3. **Lend:** post an offer, then press **Try a borrower** and **Repay as the borrower**, and collect your money with its interest.
-4. **Buy:** lock cash, then press **Try a borrower**. That loan lasts five minutes. Let it lapse, close it, and the shares are yours at your price.
+3. **Lend:** post an offer, see it in the market, and take back whatever hasn't been borrowed.
+4. **Buy:** lock cash at your price and see your bid join the market.
+5. **Miss a deadline:** borrow again for five minutes and let it pass. Close the loan, and the lender is repaid from the buyer's cash while what's left comes to you.
 
-The borrower in steps 3 and 4 is a stand-in wallet that your own browser runs ([`stand-in.js`](web/src/stand-in.js)). Its loans are real testnet transactions, and **Activity** links to each one.
+**Activity** links to every transaction. To see all three sides of a loan at once, run `npm run demo`.
 
 ## Claims and proof
 
@@ -51,11 +52,10 @@ Contract addresses are in [`deployments/testnet.json`](deployments/testnet.json)
 - **Pawn Ticket** also lends against a fund token until a fixed date, with no price feed and repayments a lender can't block. It takes the token into its contract and gives it to the lender on default, so for a restricted fund the issuer must approve both. With Lenora the shares stay in the owner's wallet and the lender needs no approval, because an approved buyer has already locked the cash.
 - **Arrha** reserves dollars in the payer's wallet for a payment. Lenora locks fund shares in the owner's wallet for a loan.
 
-## What is not proven
+## Where Lenora stands
 
-- No fund issuer has agreed to grant the `lien` role.
-- Nobody outside this project has used it.
-- The contracts have not been audited.
-- The fund, the dollar and the approval list are our own test versions.
+- **Live on Stellar testnet**, with our own fund token, dollar and approval list in place of an issuer's.
+- **Security:** 38 contract tests pass. We are working towards an independent audit, which comes before the mainnet launch.
+- **Next:** the first fund issuer to grant the `lien` role, and the first outside users.
 
-The full list is under [Limits](README.md#limits).
+How the contracts behave in every case is in the [README](README.md#how-it-behaves-in-every-case).

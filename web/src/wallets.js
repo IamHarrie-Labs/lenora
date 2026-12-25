@@ -1,9 +1,8 @@
-// Connects a Stellar wallet. Lenora never sees a real wallet's secret key.
-import { Keypair, TransactionBuilder } from '@stellar/stellar-sdk'
+// Connects a Stellar wallet. Lenora never sees its secret key.
+import { TransactionBuilder } from '@stellar/stellar-sdk'
 import { isTest, network, networkName } from './network.js'
 
 const SESSION = `lenora-session-${networkName}`
-const PRACTICE = 'lenora-practice-key'
 const albedoNetwork = isTest ? 'testnet' : 'public'
 
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
@@ -73,11 +72,6 @@ function walletSigner(id, address) {
   }
 }
 
-function practiceSigner(secret) {
-  const key = Keypair.fromSecret(secret)
-  return { kind: 'practice', name: 'Demo wallet', publicKey: () => key.publicKey(), signTx: async (tx) => { tx.sign(key); return tx } }
-}
-
 export async function connect(id) {
   const address = await OPTIONS[id].connect()
   if (!address) throw new Error('The wallet did not share an address.')
@@ -85,19 +79,9 @@ export async function connect(id) {
   return walletSigner(id, address)
 }
 
-/** Testnet only: a key kept in this browser, so anyone can try Lenora. */
-export function connectPractice({ fresh = false } = {}) {
-  if (!isTest) throw new Error('Demo wallets only exist on testnet.')
-  const secret = (!fresh && localStorage.getItem(PRACTICE)) || Keypair.random().secret()
-  localStorage.setItem(PRACTICE, secret)
-  remember({ id: 'practice' })
-  return practiceSigner(secret)
-}
-
 export function resume() {
   try {
     const { id, address } = JSON.parse(localStorage.getItem(SESSION))
-    if (id === 'practice') return isTest && localStorage.getItem(PRACTICE) ? practiceSigner(localStorage.getItem(PRACTICE)) : null
     return OPTIONS[id] && address ? walletSigner(id, address) : null
   } catch { return null }
 }

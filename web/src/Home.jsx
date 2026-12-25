@@ -203,7 +203,7 @@ function Trust() {
       <h2>Why you can rely on it</h2>
       <p className="sr">{TRUST.join(' ')}</p>
       <p ref={text} aria-hidden="true">{TRUST.map((w, i) => <span key={i}>{w} </span>)}</p>
-      <a className="button plain" href="/safety">Read how you’re protected</a>
+      <a className="button plain" href="/security">Read how you’re protected</a>
     </section>
   )
 }

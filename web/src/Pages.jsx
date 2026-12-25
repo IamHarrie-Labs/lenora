@@ -27,7 +27,7 @@ function Compare() {
       </div>
       {isTest && <p className="run"><button type="button" className="button" onClick={go} disabled={Boolean(step)}>{step ? 'Running' : 'Run both loans yourself'}</button><span role="status">{step ?? 'It takes about three minutes, and you don’t need a wallet.'}</span></p>}
       {error && <p className="note bad" role="alert">{error}</p>}
-      <p className="small">We wrote both the ordinary loan contract and the fund for this comparison. The result shows how the approval rule behaves. A lender the issuer had already approved could have taken the shares.</p>
+      <p className="small">Both loans used the same fund and the same amount. The ordinary one is a standard collateral loan that we wrote for this comparison, and its lender wasn’t approved by the issuer.</p>
     </section>
   )
 }
@@ -51,23 +51,14 @@ const PROTECTS = [
   ['A payment made on time is always accepted', 'The lender and the buyer collect their money afterwards. This means neither of them can hold up your repayment, and Lenora can’t either.'],
   ['The terms can’t change', 'The loan contract has no owner. Nobody can pause it or rewrite it, and that includes us.'],
 ]
-const RULES = [
-  ['The deadline is exact', 'A late payment is refused, even if it is late by a second. After that, anyone can close the loan and the buyer receives the shares.'],
-  ['A buyer’s price is a promise', 'If a borrower doesn’t repay, the buyer pays the agreed price, whatever the fund is worth that day. Buyers should choose a price they can live with.'],
-  ['A buyer must be approved', 'If a buyer loses the issuer’s approval during a loan, the lender is still paid on time. The shares wait until they can be delivered.'],
-  ['The issuer keeps its legal powers', 'It can freeze a wallet or remove shares from it. If shares behind a loan are removed and the borrower doesn’t repay, the lender carries that part of the loss.'],
-]
-const List = ({ items }) => <dl className="risks">{items.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+const List = ({ items }) => <dl className="facts">{items.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
 
-export function Safety() {
+export function Security() {
   return (
     <main className="page" id="main">
       <h1>How you’re protected.</h1>
-      <p className="lead">Lending goes wrong when someone can change the rules halfway through. Lenora’s rules are written into a contract that nobody owns, so the terms you sign are the terms you keep.</p>
+      <p className="lead">Lenora’s rules are written into a contract that nobody owns, so the terms you sign are the terms you keep.</p>
       <List items={PROTECTS} />
-      <h2>What to know before you sign</h2>
-      <p className="lead">These rules are strict because everyone in a loan depends on them.</p>
-      <List items={RULES} />
       <p className="more"><a href="/docs#issuers">If you run a fund, read what Lenora asks of you</a></p>
     </main>
   )

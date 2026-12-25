@@ -1,10 +1,8 @@
 import { useState } from 'react'
-import { borrow, deliver, getTestDollars, ONE, repay, settleWhenDue, unlock } from './lenora.js'
+import { borrow, deliver, ONE, repay, settleWhenDue, unlock } from './lenora.js'
 import { idKey } from './market.js'
-import { isTest } from './network.js'
 import { buyers, lengths, mostFor, priceUp } from './terms.js'
 import { Started, startedAll } from './Profile.jsx'
-import { plays, repayAsStandIn } from './stand-in.js'
 import { Choices, day, dayTime, Empty, Fan, Field, FUND, Icon, parse, part, percent, plain, Rows, term, units, until, usd, useNow } from './ui.jsx'
 
 const OPEN = 0, REPAID = 1, DEFAULTED = 2, DELIVERY = 3, UNLOCK = 4
@@ -32,10 +30,7 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
       </dl>
       <div className="loan-act">
         {as === 'borrower' && loan.status === OPEN && !late && !short && act(`Repay ${usd(loan.due)}`, 'Repaying your loan', 'Repaid. Your shares are unlocked.', () => repay(signer, loan.id))}
-        {short && !late && (isTest
-          ? act('Add $1,000', 'Adding demo dollars', 'Added $1,000.', () => getTestDollars(signer, 1000n * ONE), true)
-          : <p className="note bad">You need {usd(loan.due - wallet.cash)} more</p>)}
-        {as !== 'borrower' && loan.status === OPEN && !late && plays(loan) && act('Repay as the borrower', 'The demo borrower is repaying', { lender: 'The loan was repaid. Your money is ready to collect.', buyer: 'The loan was repaid. Your cash is ready to collect.' }[as], () => repayAsStandIn(loan), true)}
+        {short && !late && <p className="note bad">You need {usd(loan.due - wallet.cash)} more</p>}
         {late && act('Close the loan', 'Closing the loan', 'Closed. Everyone has been paid what they were owed.', () => settleWhenDue(signer, loan.id))}
         {loan.status === DELIVERY && act('Deliver the shares', 'Delivering the shares', 'The shares are with the buyer.', () => deliver(signer, loan.id), true)}
         {loan.status === UNLOCK && act('Unlock the shares', 'Unlocking the shares', 'The shares are unlocked.', () => unlock(signer, loan.id), true)}
