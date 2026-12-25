@@ -1,11 +1,11 @@
-// Talks to Stellar testnet. Used by the website, the demo and the deploy script.
+// Talks to Stellar. Used by the website, the demo and the deploy script.
 import {
-  Address, Keypair, Networks, Operation, TransactionBuilder,
+  Address, Asset, Keypair, Operation, TransactionBuilder,
   nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk'
+import { network } from './network.js'
 
-export const server = new rpc.Server('https://soroban-testnet.stellar.org')
-const FRIENDBOT = 'https://friendbot.stellar.org'
+export const server = new rpc.Server(network.rpc)
 const FEE = '1000000'
 
 /** Contract arguments. */
@@ -19,8 +19,8 @@ export const idOf = ({ owner, n }) =>
 export const str = (s) => nativeToScVal(s, { type: 'string' })
 export const sym = (s) => nativeToScVal(s, { type: 'symbol' })
 
-export const txUrl = (hash) => `https://stellar.expert/explorer/testnet/tx/${hash}`
-export const contractUrl = (id) => `https://stellar.expert/explorer/testnet/contract/${id}`
+export const txUrl = (hash) => `${network.explorer}/tx/${hash}`
+export const contractUrl = (id) => `${network.explorer}/contract/${id}`
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -35,8 +35,9 @@ export async function newWallet() {
 }
 
 export async function fund(publicKey) {
+  if (!network.friendbot) throw new Error('Free XLM only exists on testnet.')
   for (let attempt = 1; ; attempt++) {
-    const res = await fetch(`${FRIENDBOT}?addr=${publicKey}`).catch(() => null)
+    const res = await fetch(`${network.friendbot}?addr=${publicKey}`).catch(() => null)
     if (res?.ok) break
     if (attempt === 5) throw new Error('The testnet faucet is busy. Try again in a minute.')
     await sleep(1500 * attempt)
@@ -50,7 +51,7 @@ export async function fund(publicKey) {
 }
 
 const builder = (account) =>
-  new TransactionBuilder(account, { fee: FEE, networkPassphrase: Networks.TESTNET }).setTimeout(60)
+  new TransactionBuilder(account, { fee: FEE, networkPassphrase: network.passphrase }).setTimeout(180)
 
 export const invokeOp = (contract, fn, args, auth) =>
   Operation.invokeContractFunction({ contract, function: fn, args, auth })
@@ -65,8 +66,10 @@ export class CallError extends Error {
   }
 }
 
+/** `key` is a Keypair, or a connected wallet with its own `signTx`. */
 async function sendAndWait(tx, key) {
-  tx.sign(key)
+  if (key.signTx) tx = await key.signTx(tx)
+  else tx.sign(key)
   let sent = await server.sendTransaction(tx)
   for (let i = 0; sent.status === 'TRY_AGAIN_LATER' && i < 5; i++) {
     await sleep(2000)
@@ -109,6 +112,15 @@ export async function submit(key, op, { spareWriteBytes = 0 } = {}) {
       throw new CallError(`Transaction ${result.status}`, hash)
     }
   }
+}
+
+/** Mainnet only: let this wallet hold USDC, which is a classic Stellar asset. */
+export async function addDollar(key) {
+  const tx = builder(await server.getAccount(key.publicKey()))
+    .addOperation(Operation.changeTrust({ asset: new Asset('USDC', network.usdcIssuer) })).build()
+  const { hash, result } = await sendAndWait(tx, key)
+  if (result.status !== 'SUCCESS') throw new CallError(`Transaction ${result.status}`, hash)
+  return { hash }
 }
 
 export const call = (key, contract, fn, ...args) => submit(key, invokeOp(contract, fn, args))

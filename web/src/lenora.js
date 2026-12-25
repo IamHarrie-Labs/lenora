@@ -3,9 +3,9 @@ import {
   addr, call, i128, idOf, invokeOp, newWallet, read, submit, submitRefused,
   submitTransferAnyway, u32, u64,
 } from './chain.js'
-import deployment from '../../deployments/testnet.json' with { type: 'json' }
+import { network } from './network.js'
 
-export const ids = deployment.contracts
+export const ids = network.deployment.contracts
 export const ONE = 10_000_000n
 export const STATUS = ['Open', 'Repaid', 'Defaulted', 'Awaiting delivery', 'Awaiting unlock']
 
@@ -64,7 +64,20 @@ export const settle = (anyone, loan) =>
   submit(anyone, invokeOp(ids.lenora, 'settle', [idOf(loan)]), { spareWriteBytes: 1_000 })
 
 export const deliver = (anyone, loan) => call(anyone, ids.lenora, 'deliver', idOf(loan))
+export const unlock = (anyone, loan) => call(anyone, ids.lenora, 'unlock', idOf(loan))
+export const cancelOffer = (lender, offer) => call(lender, ids.lenora, 'cancel_offer', idOf(offer))
+export const cancelBid = (buyer, bid) => call(buyer, ids.lenora, 'cancel_bid', idOf(bid))
 export const withdraw = (who) => call(who, ids.lenora, 'withdraw', addr(who.publicKey()))
+
+/** Testnet only: approve this wallet with the test fund and hand it 1,000 shares and $100. */
+export async function getTestFunds(key, onStep = () => {}) {
+  const me = addr(key.publicKey())
+  onStep('Getting $100 in test dollars')
+  await call(key, ids.dollar, 'drip', me, i128(100n * ONE))
+  onStep('Getting 1,000 test shares')
+  return call(key, ids.faucet, 'join', me)
+}
+export const getTestDollars = (key, amount) => call(key, ids.dollar, 'drip', addr(key.publicKey()), i128(amount))
 
 /** The buyer drops their own approval, or gets it back, from the demo faucet. */
 export const loseApproval = (who) => call(who, ids.faucet, 'leave', addr(who.publicKey()))
@@ -95,9 +108,10 @@ export async function balances(who) {
   const [shares, locked, cash, credit, approved] = await Promise.all([
     read(who, ids.fund, 'balance', a),
     read(who, ids.fund, 'get_frozen_tokens', a),
-    read(who, ids.dollar, 'balance', a),
+    // Real USDC refuses to answer for a wallet that hasn't added it yet.
+    read(who, ids.dollar, 'balance', a).catch((e) => { if (e.code === 13) return null; throw e }),
     read(who, ids.lenora, 'credit', a),
-    read(who, ids.rules, 'is_approved', a),
+    ids.rules ? read(who, ids.rules, 'is_approved', a) : true,
   ])
-  return { shares, locked, free: shares - locked, cash, credit, approved }
+  return { shares, locked, free: shares - locked, cash: cash ?? 0n, needsDollar: cash === null, credit, approved }
 }

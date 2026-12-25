@@ -9,7 +9,7 @@
 
 Lenora is a lending contract for tokenized funds on Stellar. Your shares lock in your own wallet and the dollars arrive in the same transaction. Repay and they unlock. Miss the deadline and they go to a buyer the fund's issuer approved, who has already locked the cash.
 
-**Try it: [uselenora.vercel.app](https://uselenora.vercel.app)**. No wallet or sign-up needed.
+**Try it: [uselenora.vercel.app](https://uselenora.vercel.app)**. Connect a Stellar wallet on testnet, or use the built-in practice wallet with free test money.
 
 Built for Stellar Hacks: Full Orbit. It runs on **Stellar testnet** with a test fund and a test dollar. No real issuer is involved, and it has not been audited.
 
@@ -24,7 +24,14 @@ npm run demo
 
 In about four minutes, this opens three real loans on testnet. One is repaid and two default, one of them after the buyer loses the issuer's approval. It also misses a loan from an ordinary lender, to show what goes wrong without Lenora. It checks every balance, prints a link for every transaction, and exits with an error if anything is off.
 
-To click through it yourself, open [uselenora.vercel.app](https://uselenora.vercel.app), or run `npm run dev` and open http://localhost:5199. The page also puts the same missed loan side by side: the ordinary lender gets nothing, and the Lenora lender is paid in full.
+To use it yourself, open [uselenora.vercel.app/app](https://uselenora.vercel.app/app), or run `npm run dev` and open http://localhost:5199. In the app you can:
+
+- **Borrow** against 1,000 free test shares, and repay or let the deadline pass
+- **Lend** at your own rate and length
+- **Buy**: lock cash at a fixed price per share, for a fee
+- see your **activity**, with a link to every transaction
+
+The [proof page](https://uselenora.vercel.app/proof) runs the same missed loan twice: the ordinary lender gets nothing, and the Lenora lender is paid in full.
 
 Judging this? [JUDGES.md](JUDGES.md) maps each claim to its proof.
 
@@ -73,9 +80,9 @@ The token keeps its own record of what each holder signed for. Even a faulty len
 | `contracts/ordinary-loan` | A plain collateral loan, only for the comparison |
 | `contracts/issuer-rules` | A plain list of approved holders, standing in for an issuer's checks |
 | `contracts/test-dollar`, `contracts/demo-faucet` | Free test money and shares, for the demo only |
-| `web` | The website. It talks to testnet directly and has no server |
-| `scripts` | The demo and deploy commands |
-| `deployments/testnet.json` | Live contract addresses and code hashes |
+| `web` | The website and app. They read and write the ledger directly, with no server of ours |
+| `scripts` | The demo, deploy, market and mainnet launch commands |
+| `deployments` | Contract addresses and code hashes for each network |
 
 ## Run the tests
 
@@ -100,6 +107,20 @@ npm run deploy
 
 This makes a throwaway issuer account, deploys all six contracts to testnet and saves their addresses. Then run `npm run record` to refresh the comparison result that the website shows first. No secrets are needed or stored.
 
+`npm run market` posts the offers and bids the app starts with. It keeps their testnet keys in `.env.market.json`, which git ignores.
+
+## Mainnet
+
+Lenora is **not on mainnet yet**. The code is ready for it: the same website and scripts run on either network, with real USDC on mainnet.
+
+```sh
+npm run launch                  # check everything and show the cost; sends nothing
+npm run launch -- --rehearse    # the same launch on testnet, with free XLM
+npm run launch -- --send        # the real thing
+```
+
+The launch refuses to deploy code that differs from what ran on testnet, and carries on where it stopped if it is interrupted. It needs a funded account in `.env.mainnet`, and either a real fund whose issuer grants the `lien` role or our own pilot fund. Build the website with `VITE_NETWORK=mainnet` afterwards.
+
 ## Real and simplified
 
 | Real | Simplified |
@@ -118,6 +139,7 @@ This makes a throwaway issuer account, deploys all six contracts to testnet and 
 - **If the buyer loses approval**, the lender is still repaid from the buyer's cash. The shares stay locked until they can be delivered. Whoever sends that `settle` must raise the write limit above what the dry run suggests, or the network rejects it. The website and scripts do this for you.
 - **If the issuer withdraws Lenora's permission**, open loans can still be repaid and the debt is gone for good. The shares stay locked until the issuer restores the permission or unlocks them.
 - **If the issuer removes shares after a default**, while they wait for a buyer who lost approval, the buyer has already paid and can only accept what is left.
+- **The app finds people through recent events.** Stellar's public servers keep about a week of them, and your browser remembers who it has seen. A busy market would need an indexer.
 - **There is no grace period.** One second late is a default.
 
 ## License

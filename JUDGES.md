@@ -9,7 +9,7 @@ npm install
 npm run demo
 ```
 
-Node 22 or newer is all you need. The command opens three new loans on Stellar testnet, plus one with an ordinary lender to compare, checks every balance and prints a link for every transaction. For the click-through version and the side-by-side comparison, open [uselenora.vercel.app](https://uselenora.vercel.app), or run `npm run dev` and open http://localhost:5199.
+Node 22 or newer is all you need. The command opens three new loans on Stellar testnet, plus one with an ordinary lender to compare, checks every balance and prints a link for every transaction. To use the app, open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and choose the practice wallet. The side-by-side comparison is on the [proof page](https://uselenora.vercel.app/proof).
 
 ## Claims and proof
 
