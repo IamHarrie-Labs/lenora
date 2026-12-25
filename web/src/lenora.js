@@ -1,6 +1,7 @@
 // The Lenora loan story, one function per step.
 import {
-  addr, call, i128, idOf, invokeOp, newWallet, read, submit, submitTransferAnyway, u32, u64,
+  addr, call, i128, idOf, invokeOp, newWallet, read, submit, submitRefused,
+  submitTransferAnyway, u32, u64,
 } from './chain.js'
 import deployment from '../../deployments/testnet.json' with { type: 'json' }
 
@@ -68,6 +69,24 @@ export const withdraw = (who) => call(who, ids.lenora, 'withdraw', addr(who.publ
 /** The buyer drops their own approval, or gets it back, from the demo faucet. */
 export const loseApproval = (who) => call(who, ids.faucet, 'leave', addr(who.publicKey()))
 export const regainApproval = (who) => call(who, ids.faucet, 'approve', addr(who.publicKey()))
+
+// ---- The ordinary loan, for comparison ----
+
+/** What the fund answers when shares are sent to someone the issuer hasn't approved. */
+export const NOT_APPROVED = 304
+
+export const ordinaryLend = (lender, { shares, principal, due, term }) =>
+  call(lender, ids.ordinary, 'lend', addr(lender.publicKey()), i128(shares), i128(principal), i128(due), u64(term))
+
+export const ordinaryBorrow = (borrower, loan) =>
+  call(borrower, ids.ordinary, 'borrow', addr(borrower.publicKey()), idOf(loan))
+
+/** Try to send the shares to the lender. The fund refuses, because they aren't approved. */
+export const ordinaryClaim = (lender, borrower, loan) =>
+  submitRefused(lender, invokeOp(ids.ordinary, 'claim', [idOf(loan)]), {
+    who: lender.publicKey(),
+    like: { who: borrower.publicKey(), op: invokeOp(ids.ordinary, 'repay', [idOf(loan)]) },
+  })
 
 export const getLoan = (from, id) => read(from, ids.lenora, 'loan', idOf(id))
 

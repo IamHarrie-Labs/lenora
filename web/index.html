@@ -12,6 +12,7 @@
 <header>
   <a class="logo" href="#top">Lenora</a>
   <nav aria-label="Page">
+    <a href="#versus">Compare</a>
     <a href="#how">How it works</a>
     <a href="#limits">Limits</a>
     <a href="#contracts">Contracts</a>
@@ -51,6 +52,18 @@
       <h2>Your transactions</h2>
       <ol id="log" class="log"></ol>
     </div>
+  </section>
+
+  <section class="versus" id="versus">
+    <h2>Miss the deadline. Does the lender get paid?</h2>
+    <p class="lead">Two $250 loans, each against 300 shares of the same fund. The lender isn’t approved to hold it. The borrower never repays.</p>
+    <div id="results" class="results"></div>
+    <div class="versus-run">
+      <button type="button" id="versus-button" class="second">Run both loans yourself</button>
+      <p id="versus-status" role="status" aria-live="polite"></p>
+      <p id="versus-error" class="error" role="alert" hidden></p>
+    </div>
+    <p class="note">The ordinary loan is our own small contract, and the issuer approved it to hold shares. Its lender could still be paid if the borrower repays late or the issuer approves the lender.</p>
   </section>
 
   <section class="how" id="how">

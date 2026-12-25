@@ -9,7 +9,7 @@ npm install
 npm run demo
 ```
 
-Node 22 or newer is all you need. The command opens three new loans on Stellar testnet, checks every balance and prints a link for every transaction. For the click-through version, run `npm run dev` and open http://localhost:5199.
+Node 22 or newer is all you need. The command opens three new loans on Stellar testnet, plus one with an ordinary lender to compare,, checks every balance and prints a link for every transaction. For the click-through version and the side-by-side comparison, run `npm run dev` and open http://localhost:5199.
 
 ## Claims and proof
 
@@ -17,15 +17,16 @@ These transactions come from one run of `npm run demo` on 25 December 2026. Your
 
 | Claim | Transaction | Test |
 |---|---|---|
-| One signature locks the shares and delivers the dollars | [View](https://stellar.expert/explorer/testnet/tx/e4b694e1d968b6f6c4d415a7abe766c2f443ac70b7d95cb9b9dcd83f6e682dc4) | `borrowing_locks_shares_in_the_borrowers_own_wallet` |
-| Locked shares can't be moved (this transaction **failed**, as it should) | [View](https://stellar.expert/explorer/testnet/tx/f630924b0c6b0e82b4615a0b81df070feafcc2ac2519b4780d7f91ce72c09fa5) | `locked_shares_cannot_move_but_free_ones_can` |
-| Repaying unlocks everything | [View](https://stellar.expert/explorer/testnet/tx/52a997ce1f7c9a8c6b0deca33721ff175408c0a1eb4c88e130433430c8e7f5a3) | `repaying_unlocks_everything_and_pays_everyone` |
-| After the deadline, the approved buyer gets the shares | [View](https://stellar.expert/explorer/testnet/tx/93fb82f35553d6e33c847c93eec27bdadfad673fd1066ed35364ef039a40ad43) | `default_repays_the_unapproved_lender_from_the_buyers_cash` |
-| The lender is paid in full without ever being approved by the issuer | [View](https://stellar.expert/explorer/testnet/tx/a9f363688583d93801eb9b8a62826527731e46aa3a75a94392ef968267ba2d1f) | Same test |
-| Shares that weren't pledged stay free | [View](https://stellar.expert/explorer/testnet/tx/354863be93311038c52a1f96f5c4948b1036190c3c19dd0e60c6ae541f2788d7) | `default_leaves_unpledged_shares_free` |
+| One signature locks the shares and delivers the dollars | [View](https://stellar.expert/explorer/testnet/tx/58715bf7533e5123547f54f5aabb6235e967e7262eb2c3488adc38c5bb973513) | `borrowing_locks_shares_in_the_borrowers_own_wallet` |
+| Locked shares can't be moved (this transaction **failed**, as it should) | [View](https://stellar.expert/explorer/testnet/tx/0adbdcbc18dbe5dd7595fc66ee483a651619627ee8cafa1b96f3220c5b1ae4f9) | `locked_shares_cannot_move_but_free_ones_can` |
+| Repaying unlocks everything | [View](https://stellar.expert/explorer/testnet/tx/c107933af07937dacd83ef1ae74da5a8f1720ea057c1fc3f2c99e5f41f87f839) | `repaying_unlocks_everything_and_pays_everyone` |
+| After the deadline, the approved buyer gets the shares | [View](https://stellar.expert/explorer/testnet/tx/e9fcffcf39fd8c72904ebdcfd43d7bb1dc8e7ff764b60ced5b48a05b3e60c293) | `default_repays_the_unapproved_lender_from_the_buyers_cash` |
+| The lender is paid in full without ever being approved by the issuer | [View](https://stellar.expert/explorer/testnet/tx/51b12e789e9f3730c0a3282e04f9c3306da9439da1a35b62b8b6114196b29a91) | Same test |
+| With an ordinary loan, the same lender gets nothing (this transaction **failed**: the fund refused it with error 304, not approved) | [View](https://stellar.expert/explorer/testnet/tx/5f0c740ae7f1561fe5a27aa80927a2a564cccd02e95f19d31c725b4a73967403) | `an_unapproved_lender_cannot_collect_a_missed_loan` |
+| Shares that weren't pledged stay free | [View](https://stellar.expert/explorer/testnet/tx/785346d32d29a28538a6a9abb5045b674e4e5cc882177b1adbcabeaedc817cd0) | `default_leaves_unpledged_shares_free` |
 | Lenora can't touch shares nobody pledged | | `it_cannot_take_shares_nobody_pledged` |
 | Lenora's role can't mint, burn or freeze a wallet | | `it_has_no_issuer_powers` |
-| A buyer losing approval doesn't hurt the lender | [Loan closes](https://stellar.expert/explorer/testnet/tx/c1224bdfe8b9cf8030fc865ec725793baece32678ac3cf3c46f461ec2443fc07), [shares delivered later](https://stellar.expert/explorer/testnet/tx/a3355520ae2e07be9a1990ff45d900257346fbc77f069a31cd4a91ea11cbe20a) | `buyer_losing_approval_does_not_hurt_the_lender` |
+| A buyer losing approval doesn't hurt the lender | [Loan closes](https://stellar.expert/explorer/testnet/tx/56efcbb235b7a85ab27e1bc98f7828d9077999f0dd0724de6b5f9ea7979c8bbb), [shares delivered later](https://stellar.expert/explorer/testnet/tx/1d99da3a209b5f9eff205aa4ae19c33234ef976d826c66665f6d73595feeb938) | `buyer_losing_approval_does_not_hurt_the_lender` |
 | The issuer withdrawing Lenora's permission doesn't block a repayment | | `losing_the_issuers_permission_does_not_block_repayment` |
 | Cash always adds up | | `random_histories_never_lose_or_create_cash` |
 
@@ -34,6 +35,7 @@ Contract addresses are in [`deployments/testnet.json`](deployments/testnet.json)
 ## Closest projects in this hackathon
 
 - **Overdose** moves fund shares into a Blend lending pool and makes liquidation work there. Lenora never moves the shares unless the loan defaults, and needs no price feed.
+- **Pawn Ticket** also lends against a fund token until a fixed date, with no price feed and repayments a lender can't block. It takes the token into its contract and gives it to the lender on default, so for a restricted fund the issuer must approve both. With Lenora the shares stay in the owner's wallet and the lender needs no approval, because an approved buyer has already locked the cash.
 - **Arrha** reserves dollars in the payer's wallet for a payment. Lenora locks fund shares in the owner's wallet for a loan.
 
 ## What is not proven

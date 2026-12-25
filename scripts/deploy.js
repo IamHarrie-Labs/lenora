@@ -26,18 +26,21 @@ const rules = await deploy('issuer_rules', me)
 const fund = await deploy('fund_token', str('Lenora Test Fund'), str('tFUND'), me, addr(rules), addr(rules))
 const dollar = await deploy('test_dollar')
 const lenora = await deploy('lenora', addr(fund), addr(dollar))
+const ordinary = await deploy('ordinary_loan', addr(fund), addr(dollar))
 const faucet = await deploy('demo_faucet', addr(rules), addr(fund))
 
 // Lenora gets the weak role. Only the demo faucet can mint test shares.
 await call(issuer, fund, 'grant_role', addr(lenora), sym('lien'), me)
 await call(issuer, fund, 'grant_role', addr(faucet), sym('manager'), me)
+// For a fair comparison, the ordinary loan contract may hold shares too.
+await call(issuer, rules, 'approve', addr(ordinary), me)
 await call(issuer, rules, 'grant_role', addr(faucet), sym('approver'), me)
 
 writeFileSync('deployments/testnet.json', JSON.stringify({
   network: 'testnet',
   deployedAt: new Date().toISOString(),
   issuer: issuer.publicKey(),
-  contracts: { lenora, fund, dollar, rules, faucet },
+  contracts: { lenora, fund, dollar, rules, faucet, ordinary },
   wasmHashes,
 }, null, 2) + '\n')
 console.log('\nSaved to deployments/testnet.json')

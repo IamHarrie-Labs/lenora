@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-25T10:35:28.292Z",
+  "ordinary": {
+    "left": "3000000000",
+    "paid": "0",
+    "openHash": "93bf65372c67252747c28c25c8e479eb4cbec0f8daabddb9fff983e66e96dc9a",
+    "closeHash": "8d4a13986e8ce6b1c1653ef294ea7c85311dd664735e705b05795d5ae2cf5b18"
+  },
+  "lenora": {
+    "kept": "3000000000",
+    "paid": "2525000000",
+    "delivered": "3000000000",
+    "openHash": "235a1d99d50c193d7d478e731a82b98e4c0bb0ac79aa00f8505b9f86ac01d0ec",
+    "closeHash": "cfb642c005efc28424d6f60f2ac88bcbdb72bfced0d77acd3ac830496e2ef6c1",
+    "paidHash": "65ef4bca7bf6024785600dd8cadb50b8f9d63bd973a2ad01a7ad59b90e4cd036"
+  }
+}

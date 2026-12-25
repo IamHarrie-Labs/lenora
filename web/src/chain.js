@@ -154,8 +154,37 @@ export async function submitTransferAnyway(key, token, to, amount) {
     .addOperation(invokeOp(token, 'transfer', args(amount), [auth]))
     .setSorobanData(sim.transactionData.build())
     .build()
+  return sendDoomed(tx, key)
+}
+
+/** Send a transaction we expect to fail, and report the contract error that stopped it. */
+async function sendDoomed(tx, key) {
   const { hash, result } = await sendAndWait(tx, key)
-  return { hash, refused: result.status === 'FAILED' }
+  const code = /"contract":(\d+)/.exec(JSON.stringify(result.diagnosticEventsXdr ?? []))
+  return { hash, refused: result.status === 'FAILED', code: code ? Number(code[1]) : undefined }
+}
+
+/**
+ * Really submit a call that its dry run refuses, so the refusal is on record.
+ *
+ * A refused dry run doesn't say which records the call touches, so borrow the
+ * list from `like`, a call that would work and touches the same records for
+ * `like.who` instead of `who`.
+ */
+export async function submitRefused(key, op, { like, who }) {
+  const probe = builder(await server.getAccount(like.who)).addOperation(like.op).build()
+  const sim = await server.simulateTransaction(probe)
+  if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
+  const hex = (account) => [...Keypair.fromPublicKey(account).rawPublicKey()]
+    .map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  const swap = (keys) => [...new Set(keys.map((k) => k.toXDR('hex').replaceAll(hex(like.who), hex(who))))]
+  const write = swap(sim.transactionData.getReadWrite())
+  const read = swap(sim.transactionData.getReadOnly()).filter((k) => !write.includes(k))
+  const keys = (list) => list.map((k) => xdr.LedgerKey.fromXDR(k, 'hex'))
+  sim.transactionData.setFootprint(keys(read), keys(write))
+  const tx = builder(await server.getAccount(key.publicKey()))
+    .addOperation(op).setSorobanData(sim.transactionData.build()).build()
+  return sendDoomed(tx, key)
 }
 
 export async function ledgerTime() {

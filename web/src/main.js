@@ -4,6 +4,9 @@ import {
   regainApproval, repay, setUpPeople, settle, show, tryToMoveLocked, withdraw,
 } from './lenora.js'
 
+import { EXPECTED, compareLoans } from './compare.js'
+import recorded from './recorded.json'
+
 const $ = (id) => document.getElementById(id)
 const TERMS = { interestBps: 100, feeBps: 50, price: (98n * ONE) / 100n }
 const TERM = 120
@@ -40,6 +43,7 @@ for (const [name, key] of [
   ['Issuer’s list of approved holders', 'rules'],
   ['Test dollar', 'dollar'],
   ['Demo faucet', 'faucet'],
+  ['Ordinary loan, for comparison only', 'ordinary'],
 ]) {
   $('contract-list').append(el('li', {}, name, el('a', {
     href: contractUrl(ids[key]), target: '_blank', rel: 'noopener',
@@ -372,6 +376,50 @@ async function finish(ending, stage = 'closed') {
     .map(async ([who, text]) => record(text, await withdraw(state.people[who]))))
   await refresh()
 }
+
+// ---- Ordinary loan against Lenora ----
+
+const fact = (text, hash) => el('li', {}, el('span', { textContent: text }), ...(hash ? [el('a', {
+  href: txUrl(hash), target: '_blank', rel: 'noopener', textContent: 'View', ariaLabel: `View transaction: ${text}`,
+})] : []))
+
+function drawComparison({ ordinary, lenora }) {
+  const card = (name, className, paid, ...facts) => el('article', { className },
+    el('h3', { textContent: name }),
+    el('p', { className: 'paid' }, el('strong', { textContent: usd(BigInt(paid)) }), ` of ${usd(EXPECTED.due)} reached the lender`),
+    el('ul', {}, ...facts))
+  $('results').replaceChildren(
+    card('Ordinary loan', 'stuck', ordinary.paid,
+      fact(`${whole(BigInt(ordinary.left))} shares left the borrower’s wallet`, ordinary.openHash),
+      fact('The lender tried to collect them. The fund refused', ordinary.closeHash),
+      fact('The shares are stuck in the loan contract')),
+    card('Lenora', 'works', lenora.paid,
+      fact(`${whole(BigInt(lenora.kept))} shares locked in the borrower’s wallet`, lenora.openHash),
+      fact(`The approved buyer got all ${whole(BigInt(lenora.delivered))}`, lenora.closeHash),
+      fact('The lender was paid from the buyer’s locked cash', lenora.paidHash)),
+  )
+}
+
+const recordedOn = new Date(recorded.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+$('versus-status').textContent = `Showing our run on Stellar testnet from ${recordedOn}. Yours takes about two minutes.`
+$('versus-button').onclick = async () => {
+  const [go, status, error] = [$('versus-button'), $('versus-status'), $('versus-error')]
+  go.disabled = true
+  error.hidden = true
+  status.className = 'busy'
+  try {
+    drawComparison(await compareLoans((step) => { status.textContent = step }))
+    status.textContent = 'This is your own run. Every link is a transaction you just made.'
+  } catch (problem) {
+    console.error(problem)
+    error.textContent = explain(problem)
+    error.hidden = false
+    status.textContent = 'Still showing the last finished run.'
+  }
+  status.className = ''
+  go.disabled = false
+}
+drawComparison(recorded)
 
 draw()
 const saved = savedDemo()

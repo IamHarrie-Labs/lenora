@@ -15,9 +15,9 @@ npm install
 npm run demo
 ```
 
-In about four minutes, this opens three real loans on testnet. One is repaid and two default, one of them after the buyer loses the issuer's approval. It checks every balance, prints a link for every transaction, and exits with an error if anything is off.
+In about four minutes, this opens three real loans on testnet. One is repaid and two default, one of them after the buyer loses the issuer's approval. It also misses a loan from an ordinary lender, to show what goes wrong without Lenora. It checks every balance, prints a link for every transaction, and exits with an error if anything is off.
 
-To click through it yourself, run `npm run dev` and open http://localhost:5199.
+To click through it yourself, run `npm run dev` and open http://localhost:5199. The page also puts the same missed loan side by side: the ordinary lender gets nothing, and the Lenora lender is paid in full.
 
 Judging this? [JUDGES.md](JUDGES.md) maps each claim to its proof.
 
@@ -63,6 +63,7 @@ The token keeps its own record of what each holder signed for. Even a faulty len
 |---|---|
 | `contracts/lenora` | The loan contract |
 | `contracts/fund-token` | OpenZeppelin's regulated token 0.8.0, plus the `lien` role |
+| `contracts/ordinary-loan` | A plain collateral loan, only for the comparison |
 | `contracts/issuer-rules` | A plain list of approved holders, standing in for an issuer's checks |
 | `contracts/test-dollar`, `contracts/demo-faucet` | Free test money and shares, for the demo only |
 | `web` | The website. It talks to testnet directly and has no server |
@@ -77,7 +78,7 @@ You need Rust.
 cargo test --workspace
 ```
 
-There are 34 tests. One plays 200 random histories of loans, repayments, defaults and lost approvals, and checks that all cash and every locked share is accounted for.
+There are 38 tests. One plays 200 random histories of loans, repayments, defaults and lost approvals, and checks that all cash and every locked share is accounted for.
 
 On Windows, use WSL or the Microsoft C++ build tools. The GNU toolchain can't link the test build.
 
@@ -90,15 +91,16 @@ stellar contract build
 npm run deploy
 ```
 
-This makes a throwaway issuer account, deploys all five contracts to testnet and saves their addresses. No secrets are needed or stored.
+This makes a throwaway issuer account, deploys all six contracts to testnet and saves their addresses. Then run `npm run record` to refresh the comparison result that the website shows first. No secrets are needed or stored.
 
 ## Real and simplified
 
 | Real | Simplified |
 |---|---|
-| All five contracts, live on testnet | The fund is our own test token, not a real fund |
+| All six contracts, live on testnet | The fund is our own test token, not a real fund |
 | Every loan, refusal and default is a testnet transaction | The dollar is our own test token, not USDC |
 | Lender, buyer and borrower are three separate accounts | You or the script play all three |
+| The ordinary lender's refusal comes from the fund itself | The ordinary loan is our own small contract, not an existing lending app |
 | Share locking uses OpenZeppelin's library code | Approval is a simple list, and the demo faucet approves anyone |
 
 ## Limits
