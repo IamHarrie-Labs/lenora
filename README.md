@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="web/public/logo-dark.svg">
+  <img src="web/public/logo.svg" alt="" width="260">
+</picture>
+
 # Lenora
 
 **Borrow against your fund. It never leaves your wallet unless you default.**
