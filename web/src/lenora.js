@@ -6,7 +6,7 @@ import deployment from '../../deployments/testnet.json' with { type: 'json' }
 
 export const ids = deployment.contracts
 export const ONE = 10_000_000n
-export const STATUS = ['Open', 'Repaid', 'Defaulted', 'Awaiting delivery']
+export const STATUS = ['Open', 'Repaid', 'Defaulted', 'Awaiting delivery', 'Awaiting unlock']
 
 /** Whole units with up to `dp` decimals, for display. */
 export function show(amount, dp = 2) {

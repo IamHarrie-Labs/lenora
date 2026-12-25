@@ -244,6 +244,50 @@ fn issuer_unlocking_shares_is_visible_and_does_not_block_repayment() {
 }
 
 #[test]
+fn losing_the_issuers_permission_does_not_block_repayment() {
+    let w = world();
+    let id = w.open();
+    w.fund.revoke_role(&w.lenora.address, &LIEN, &w.issuer);
+    w.lenora.repay(&id);
+    assert_eq!(w.lenora.withdraw(&w.lender), 909 * ONE / 10);
+    assert_eq!(w.lenora.withdraw(&w.buyer), 98 * ONE + 49 * ONE / 100);
+
+    // Repaid for good: the clock can't turn this into a default.
+    w.pass_deadline();
+    assert_fails!(w.lenora.try_settle(&id), LoanNotOpen);
+    assert_eq!(w.lenora.loan(&id).status, Status::AwaitingUnlock);
+    assert_fails!(w.lenora.try_unlock(&id), StillLocked);
+
+    w.fund.grant_role(&w.lenora.address, &LIEN, &w.issuer);
+    w.lenora.unlock(&id);
+    assert_eq!(w.lenora.loan(&id).status, Status::Repaid);
+    assert_eq!(w.fund.get_frozen_tokens(&w.borrower), 0);
+    assert_eq!(w.lenora.locked(&w.borrower), 0);
+    assert_fails!(w.lenora.try_unlock(&id), NothingToUnlock);
+}
+
+#[test]
+fn shares_removed_while_waiting_do_not_strand_the_rest() {
+    let w = world();
+    let id = w.open();
+    w.rules.revoke(&w.buyer, &w.issuer);
+    w.pass_deadline();
+    w.lenora.settle(&id);
+    w.fund.burn(&w.borrower, &(90 * ONE), &w.issuer);
+    w.rules.approve(&w.buyer, &w.issuer);
+
+    // The buyer paid for 100, so only they may accept 60.
+    w.e.set_auths(&[]);
+    assert!(w.lenora.try_deliver(&id).is_err());
+    w.e.mock_all_auths();
+    w.lenora.deliver(&id);
+    assert_eq!(w.e.auths()[0].0, w.buyer);
+    assert_eq!(w.shares(&w.buyer), 60 * ONE);
+    assert_eq!(w.lenora.loan(&id).status, Status::Defaulted);
+    assert_eq!(w.lenora.locked(&w.borrower), 0);
+}
+
+#[test]
 fn a_broken_lock_blocks_new_loans() {
     let w = world();
     let (offer, bid) = w.post();
@@ -424,8 +468,8 @@ fn the_token_also_wants_the_borrowers_signature_for_the_lock() {
 
 #[test]
 fn random_histories_never_lose_or_create_cash() {
-    let mut seen = [0; 4];
-    for seed in 1..=100u64 {
+    let mut seen = [0; 5];
+    for seed in 1..=200u64 {
         let w = world();
         w.fund.mint(&w.borrower, &(5_000 * ONE), &w.issuer);
         w.cash.drip(&w.borrower, &(5_000 * ONE));
@@ -438,7 +482,7 @@ fn random_histories_never_lose_or_create_cash() {
         };
         let mut loans = std::vec::Vec::new();
         for step in 1..=40 {
-            match next(10) {
+            match next(12) {
                 0..=1 => {
                     let shares = 1 + next(200 * ONE as u64) as i128;
                     let principal = 1 + next(shares as u64) as i128;
@@ -462,6 +506,13 @@ fn random_histories_never_lose_or_create_cash() {
                 5 => w.e.ledger().with_mut(|l| l.timestamp += next(2 * TERM)),
                 6 if next(2) == 0 => w.rules.revoke(&w.buyer, &w.issuer),
                 6 => w.rules.approve(&w.buyer, &w.issuer),
+                9 if next(3) == 0 => {
+                    let _ = w.fund.try_revoke_role(&w.lenora.address, &LIEN, &w.issuer);
+                }
+                9 => w.fund.grant_role(&w.lenora.address, &LIEN, &w.issuer),
+                2 if !loans.is_empty() => {
+                    let _ = w.lenora.try_unlock(&loans[next(loans.len() as u64) as usize]);
+                }
                 _ => {
                     let who = [&w.lender, &w.buyer, &w.borrower][next(3) as usize];
                     let _ = w.lenora.try_withdraw(who);
@@ -479,7 +530,7 @@ fn random_histories_never_lose_or_create_cash() {
                     assert!(loan.cover >= loan.due);
                     owed += loan.cover;
                 }
-                if matches!(loan.status, Status::Open | Status::AwaitingDelivery) {
+                if !matches!(loan.status, Status::Repaid | Status::Defaulted) {
                     locked += loan.shares;
                 }
             }
@@ -495,6 +546,6 @@ fn random_histories_never_lose_or_create_cash() {
             seen[w.lenora.loan(id).status as usize] += 1;
         }
     }
-    // Open, repaid, defaulted and awaiting delivery must all have come up.
+    // Every status must have come up.
     assert!(seen.iter().all(|&n| n >= 20), "{seen:?}");
 }

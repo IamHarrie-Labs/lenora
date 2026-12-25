@@ -54,6 +54,9 @@ pub enum LenoraError {
     DeadlineNotReached = 13,
     NothingToDeliver = 14,
     NothingToWithdraw = 15,
+    NothingToUnlock = 16,
+    /// The fund still refuses to unlock these shares.
+    StillLocked = 17,
 }
 
 /// Names an offer, bid or loan by who opened it and their own running count.
@@ -101,6 +104,9 @@ pub enum Status {
     /// Defaulted and the lender is paid, but the shares couldn't move yet (for
     /// example, the buyer lost issuer approval). They stay locked for the buyer.
     AwaitingDelivery = 3,
+    /// Repaid, but the fund wouldn't unlock the shares yet (for example, the
+    /// issuer withdrew Lenora's permission). `unlock` tries again.
+    AwaitingUnlock = 4,
 }
 
 #[contracttype]
@@ -170,6 +176,13 @@ pub struct LoanOpened {
 pub struct LoanRepaid {
     #[topic]
     pub id: Id,
+    pub unlocked: bool,
+}
+
+#[contractevent]
+pub struct SharesUnlocked {
+    #[topic]
+    pub id: Id,
 }
 
 #[contractevent]
@@ -187,6 +200,7 @@ pub struct LoanDefaulted {
 pub struct SharesDelivered {
     #[topic]
     pub id: Id,
+    pub shares: i128,
 }
 
 #[contract]
@@ -334,7 +348,8 @@ impl Lenora {
     /// Pay back what is owed before the deadline. The shares unlock at once.
     ///
     /// The lender and buyer are credited rather than paid directly, so neither
-    /// can block a repayment by refusing to receive cash.
+    /// can block a repayment by refusing to receive cash. Nor can the issuer: if
+    /// the fund won't unlock the shares now, the loan is still repaid.
     pub fn repay(e: &Env, loan_id: Id) {
         let mut loan = Self::loan(e, loan_id.clone());
         loan.borrower.require_auth();
@@ -342,14 +357,29 @@ impl Lenora {
         if e.ledger().timestamp() >= loan.deadline {
             panic_with_error!(e, LenoraError::DeadlinePassed);
         }
-        loan.status = Status::Repaid;
-        put(e, &Key::Loan(loan_id.clone()), &loan);
         add_credit(e, &loan.lender, loan.due);
         add_credit(e, &loan.buyer, loan.cover);
 
         cash_client(e).transfer(&loan.borrower, e.current_contract_address(), &loan.due);
-        release_lock(e, &loan.borrower, loan.shares);
-        LoanRepaid { id: loan_id }.publish(e);
+        let unlocked = release_lock(e, &loan.borrower, loan.shares);
+        loan.status = if unlocked { Status::Repaid } else { Status::AwaitingUnlock };
+        put(e, &Key::Loan(loan_id.clone()), &loan);
+        LoanRepaid { id: loan_id, unlocked }.publish(e);
+    }
+
+    /// Unlock shares that the fund wouldn't unlock when the loan was repaid.
+    /// Anyone can call this once the cause is fixed.
+    pub fn unlock(e: &Env, loan_id: Id) {
+        let mut loan = Self::loan(e, loan_id.clone());
+        if loan.status != Status::AwaitingUnlock {
+            panic_with_error!(e, LenoraError::NothingToUnlock);
+        }
+        if !release_lock(e, &loan.borrower, loan.shares) {
+            panic_with_error!(e, LenoraError::StillLocked);
+        }
+        loan.status = Status::Repaid;
+        put(e, &Key::Loan(loan_id.clone()), &loan);
+        SharesUnlocked { id: loan_id }.publish(e);
     }
 
     // ---- After the deadline ----
@@ -368,9 +398,7 @@ impl Lenora {
         }
 
         let fund = fund_client(e);
-        let config = Self::config(e);
-        let in_wallet = TokenClient::new(e, &config.fund).balance(&loan.borrower);
-        let shares = loan.shares.min(in_wallet);
+        let shares = loan.shares.min(shares_in_wallet(e, &loan.borrower));
         let paid = shares * loan.price / PRICE_SCALE;
         let to_lender = paid.min(loan.due);
         let to_borrower = paid - to_lender;
@@ -413,23 +441,33 @@ impl Lenora {
 
     /// Hand over shares that couldn't move when the loan was settled. Anyone can
     /// call this once the cause is fixed.
+    ///
+    /// If the issuer has since removed some of the shares, the buyer must sign,
+    /// because they already paid and are accepting fewer.
     pub fn deliver(e: &Env, loan_id: Id) {
         let mut loan = Self::loan(e, loan_id.clone());
         if loan.status != Status::AwaitingDelivery {
             panic_with_error!(e, LenoraError::NothingToDeliver);
         }
+        let shares = loan.shares.min(shares_in_wallet(e, &loan.borrower));
+        if shares < loan.shares {
+            loan.buyer.require_auth();
+        }
         let fund = fund_client(e);
         let frozen_before = fund.get_frozen_tokens(&loan.borrower);
-        fund.forced_transfer(
-            &loan.borrower,
-            &loan.buyer,
-            &loan.shares,
-            &e.current_contract_address(),
-        );
-        finish_delivery(e, &loan.borrower, loan.shares, loan.shares, frozen_before);
+        if shares > 0 {
+            fund.forced_transfer(
+                &loan.borrower,
+                &loan.buyer,
+                &shares,
+                &e.current_contract_address(),
+            );
+        }
+        finish_delivery(e, &loan.borrower, loan.shares, shares, frozen_before);
+        loan.shares = shares;
         loan.status = Status::Defaulted;
         put(e, &Key::Loan(loan_id.clone()), &loan);
-        SharesDelivered { id: loan_id }.publish(e);
+        SharesDelivered { id: loan_id, shares }.publish(e);
     }
 
     /// Collect cash credited to `who`.
@@ -504,6 +542,10 @@ fn fund_client(e: &Env) -> RWATokenClient<'_> {
     RWATokenClient::new(e, &Lenora::config(e).fund)
 }
 
+fn shares_in_wallet(e: &Env, borrower: &Address) -> i128 {
+    TokenClient::new(e, &Lenora::config(e).fund).balance(borrower)
+}
+
 fn cash_client(e: &Env) -> TokenClient<'_> {
     TokenClient::new(e, &Lenora::config(e).cash)
 }
@@ -537,18 +579,23 @@ fn add_locked(e: &Env, borrower: &Address, change: i128) {
     put(e, &Key::Locked(borrower.clone()), &total);
 }
 
-/// Forget `shares` of the lock record, then unlock them in the wallet.
+/// Unlock `shares` in the wallet and drop them from the lock record. Returns
+/// false, changing nothing, if the fund refuses.
 ///
 /// If the issuer already unlocked some, release only what isn't still needed by
 /// the borrower's other loans, so repaying one loan never weakens another.
-fn release_lock(e: &Env, borrower: &Address, shares: i128) {
-    add_locked(e, borrower, -shares);
+fn release_lock(e: &Env, borrower: &Address, shares: i128) -> bool {
     let fund = fund_client(e);
-    let spare = fund.get_frozen_tokens(borrower) - Lenora::locked(e, borrower.clone());
-    let release = shares.min(spare);
-    if release > 0 {
-        fund.unfreeze_partial_tokens(borrower, &release, &e.current_contract_address());
+    let needed = Lenora::locked(e, borrower.clone()) - shares;
+    let release = shares.min(fund.get_frozen_tokens(borrower) - needed);
+    let done = release <= 0
+        || fund
+            .try_unfreeze_partial_tokens(borrower, &release, &e.current_contract_address())
+            .is_ok_and(|r| r.is_ok());
+    if done {
+        add_locked(e, borrower, -shares);
     }
+    done
 }
 
 /// Clean up after `moved` of `pledged` shares left the borrower's wallet.

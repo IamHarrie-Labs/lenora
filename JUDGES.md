@@ -17,15 +17,16 @@ These transactions come from one run of `npm run demo` on 25 December 2026. Your
 
 | Claim | Transaction | Test |
 |---|---|---|
-| One signature locks the shares and delivers the dollars | [View](https://stellar.expert/explorer/testnet/tx/cedb78c20eaaf380dac1045ad28f287702badc5150a630792f9a5120c70f30e3) | `borrowing_locks_shares_in_the_borrowers_own_wallet` |
-| Locked shares can't be moved (this transaction **failed**, as it should) | [View](https://stellar.expert/explorer/testnet/tx/f9a0fc5d85f45c5d82b89e4c0298cb2cbab17b46281ab82186bc36ac8ec71626) | `locked_shares_cannot_move_but_free_ones_can` |
-| Repaying unlocks everything | [View](https://stellar.expert/explorer/testnet/tx/116924edbdde8320b1a9cf8a9c333e6ce7a5f823e42ed3a1bb3eafc582103f1e) | `repaying_unlocks_everything_and_pays_everyone` |
-| After the deadline, the approved buyer gets the shares | [View](https://stellar.expert/explorer/testnet/tx/4317b115de38d629851f4ccc90249f60de853f8da16a234dba1d70eb9a231283) | `default_repays_the_unapproved_lender_from_the_buyers_cash` |
-| The lender is paid in full without ever being approved by the issuer | [View](https://stellar.expert/explorer/testnet/tx/bdfc8ff1658b5df0f5c233e199948f2eef09bbc353cd030335a2b49eccca5d12) | Same test |
-| Shares that weren't pledged stay free | [View](https://stellar.expert/explorer/testnet/tx/6ab1e60c5c3b6f450f361c5974035b2d627522a665387cb0545cace091bcc64c) | `default_leaves_unpledged_shares_free` |
+| One signature locks the shares and delivers the dollars | [View](https://stellar.expert/explorer/testnet/tx/e4b694e1d968b6f6c4d415a7abe766c2f443ac70b7d95cb9b9dcd83f6e682dc4) | `borrowing_locks_shares_in_the_borrowers_own_wallet` |
+| Locked shares can't be moved (this transaction **failed**, as it should) | [View](https://stellar.expert/explorer/testnet/tx/f630924b0c6b0e82b4615a0b81df070feafcc2ac2519b4780d7f91ce72c09fa5) | `locked_shares_cannot_move_but_free_ones_can` |
+| Repaying unlocks everything | [View](https://stellar.expert/explorer/testnet/tx/52a997ce1f7c9a8c6b0deca33721ff175408c0a1eb4c88e130433430c8e7f5a3) | `repaying_unlocks_everything_and_pays_everyone` |
+| After the deadline, the approved buyer gets the shares | [View](https://stellar.expert/explorer/testnet/tx/93fb82f35553d6e33c847c93eec27bdadfad673fd1066ed35364ef039a40ad43) | `default_repays_the_unapproved_lender_from_the_buyers_cash` |
+| The lender is paid in full without ever being approved by the issuer | [View](https://stellar.expert/explorer/testnet/tx/a9f363688583d93801eb9b8a62826527731e46aa3a75a94392ef968267ba2d1f) | Same test |
+| Shares that weren't pledged stay free | [View](https://stellar.expert/explorer/testnet/tx/354863be93311038c52a1f96f5c4948b1036190c3c19dd0e60c6ae541f2788d7) | `default_leaves_unpledged_shares_free` |
 | Lenora can't touch shares nobody pledged | | `it_cannot_take_shares_nobody_pledged` |
 | Lenora's role can't mint, burn or freeze a wallet | | `it_has_no_issuer_powers` |
-| A buyer losing approval doesn't hurt the lender | [Loan closes](https://stellar.expert/explorer/testnet/tx/3e1862060dfe2d0c505d67442edd9eaf5924ac191c9d46c1c1483f41af6537a2), [shares delivered later](https://stellar.expert/explorer/testnet/tx/47a364a382a5d2a304684797c1594cd3276c7d18aa90b5a601240969a614d9bc) | `buyer_losing_approval_does_not_hurt_the_lender` |
+| A buyer losing approval doesn't hurt the lender | [Loan closes](https://stellar.expert/explorer/testnet/tx/c1224bdfe8b9cf8030fc865ec725793baece32678ac3cf3c46f461ec2443fc07), [shares delivered later](https://stellar.expert/explorer/testnet/tx/a3355520ae2e07be9a1990ff45d900257346fbc77f069a31cd4a91ea11cbe20a) | `buyer_losing_approval_does_not_hurt_the_lender` |
+| The issuer withdrawing Lenora's permission doesn't block a repayment | | `losing_the_issuers_permission_does_not_block_repayment` |
 | Cash always adds up | | `random_histories_never_lose_or_create_cash` |
 
 Contract addresses are in [`deployments/testnet.json`](deployments/testnet.json).

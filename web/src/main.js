@@ -1,4 +1,4 @@
-import { contractUrl, ledgerTime, txUrl } from './chain.js'
+import { contractUrl, ledgerTime, txUrl, walletFrom } from './chain.js'
 import {
   ONE, STATUS, balances, borrow, deliver, getLoan, ids, loseApproval, postBid, postOffer, quote,
   regainApproval, repay, setUpPeople, settle, show, tryToMoveLocked, withdraw,
@@ -189,7 +189,13 @@ function drawPeople() {
 
 function draw() {
   drawWallet()
+  // Redrawing removes the button that was pressed. Move focus to the new heading,
+  // so keyboard and screen reader users stay where they were.
+  const focused = $('panel').contains(document.activeElement)
   $('panel').replaceChildren(...PANELS[state.stage]())
+  const heading = $('panel').querySelector('h2')
+  heading.tabIndex = -1
+  if (focused) heading.focus({ preventScroll: true })
   $('busy').hidden = !state.busy
   $('busy').textContent = state.busy
   $('live').hidden = !state.wallets.borrower
@@ -208,7 +214,51 @@ function tick() {
 }
 setInterval(tick, 500)
 
+// ---- Surviving a refresh ----
+
+// Only throwaway testnet keys are stored, and only until the tab closes.
+const SAVED = `lenora-${ids.lenora}`
+
+function save() {
+  const { people, offers, log, moved, shares, dollars } = state
+  if (!offers) return
+  const secrets = Object.fromEntries(Object.entries(people).map(([who, key]) => [who, key.secret()]))
+  try {
+    sessionStorage.setItem(SAVED, JSON.stringify({ secrets, offers, log, moved, shares, dollars }))
+  } catch { /* Storage is blocked. The demo still works, but a refresh starts over. */ }
+}
+
+function savedDemo() {
+  try { return JSON.parse(sessionStorage.getItem(SAVED)) } catch { return null }
+}
+
+/** Pick up where the tab left off. The network, not the saved copy, says how the loan stands. */
+const resume = ({ secrets, ...saved }) => during('Finding your loan…', async () => {
+  const people = Object.fromEntries(Object.entries(secrets).map(([who, secret]) => [who, walletFrom(secret)]))
+  Object.assign(state, saved, { people })
+  await refresh()
+  const loanId = { owner: id('borrower'), n: 1 }
+  const loan = await getLoan(id('borrower'), loanId).catch((error) => {
+    if (error.code === 4) return null
+    throw error
+  })
+  if (!loan) {
+    state.stage = 'choose'
+    return
+  }
+  Object.assign(state, { loan, loanId })
+  const status = STATUS[loan.status]
+  if (status === 'Open') {
+    await syncClock()
+    state.stage = 'open'
+  } else {
+    await finish(status === 'Repaid' ? 'repaid' : 'default', status === 'Awaiting delivery' ? 'waiting' : 'closed')
+  }
+})
+
 // ---- Doing ----
+
+const syncClock = async () => { state.skew = (await ledgerTime()) - Date.now() / 1000 }
 
 const record = (text, { hash }) => { state.log.push({ text, hash }) }
 
@@ -230,6 +280,7 @@ async function during(message, work) {
     $('error').hidden = false
   }
   state.busy = ''
+  save()
   draw()
 }
 
@@ -241,7 +292,8 @@ function explain(error) {
 }
 
 function start() {
-  Object.assign(state, { stage: 'start', people: null, wallets: {}, loan: null, ending: null, moved: false, log: [] })
+  try { sessionStorage.removeItem(SAVED) } catch { /* Nothing was saved. */ }
+  Object.assign(state, { stage: 'start', people: null, offers: null, wallets: {}, loan: null, ending: null, moved: false, log: [] })
   return during('Making three wallets…', async () => {
     state.people = await setUpPeople((step) => {
       state.busy = step === 'wallets' ? 'Handing out test shares and dollars…' : 'Lender and buyer are locking their dollars…'
@@ -265,7 +317,7 @@ const openLoan = () => during('Locking shares and sending dollars…', async () 
   record(`You locked ${state.shares} shares and borrowed $${state.dollars}`, result)
   state.loanId = result.value
   state.loan = await getLoan(id('borrower'), result.value)
-  state.skew = (await ledgerTime()) - Date.now() / 1000
+  await syncClock()
   state.stage = 'open'
   await refresh()
 })
@@ -311,14 +363,16 @@ const deliverShares = () => during('Delivering the shares…', async () => {
 async function finish(ending, stage = 'closed') {
   state.ending = ending
   state.stage = stage
-  const { lender, buyer, borrower } = state.people
-  const [a, b, c] = await Promise.all([
-    withdraw(lender), withdraw(buyer), ending === 'default' ? withdraw(borrower) : null,
-  ])
-  record('Lender collected their dollars', a)
-  record('Buyer collected their dollars', b)
-  if (c) record('You collected what was left over', c)
+  await refresh()
+  await Promise.all([
+    ['lender', 'Lender collected their dollars'],
+    ['buyer', 'Buyer collected their dollars'],
+    ['borrower', 'You collected what was left over'],
+  ].filter(([who]) => state.wallets[who].credit > 0n)
+    .map(async ([who, text]) => record(text, await withdraw(state.people[who]))))
   await refresh()
 }
 
 draw()
+const saved = savedDemo()
+if (saved) resume(saved)

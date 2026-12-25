@@ -24,6 +24,9 @@ export const contractUrl = (id) => `https://stellar.expert/explorer/testnet/cont
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+/** Bring back a wallet made earlier in this browser tab. */
+export const walletFrom = (secret) => Keypair.fromSecret(secret)
+
 /** A throwaway testnet account, funded with test XLM for network fees. */
 export async function newWallet() {
   const key = Keypair.random()

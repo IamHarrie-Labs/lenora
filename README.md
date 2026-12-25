@@ -45,7 +45,7 @@ Tokenized funds are regulated. The issuer approves every holder and can freeze o
 
 **No price feed.** Only the deadline decides a default, so there is no price to manipulate.
 
-**Nobody can block a repayment.** Lenders and buyers are credited and collect later. Otherwise one could refuse to receive cash, and force a default.
+**Nobody can block a repayment.** Lenders and buyers are credited and collect later. Otherwise one could refuse to receive cash, and force a default. If the issuer withdraws Lenora's permission mid-loan, repaying still works, and the shares unlock later.
 
 ## The narrow permission
 
@@ -77,7 +77,7 @@ You need Rust.
 cargo test --workspace
 ```
 
-There are 32 tests. One plays 100 random histories of loans, repayments, defaults and lost approvals, and checks that all cash and every locked share is accounted for.
+There are 34 tests. One plays 200 random histories of loans, repayments, defaults and lost approvals, and checks that all cash and every locked share is accounted for.
 
 On Windows, use WSL or the Microsoft C++ build tools. The GNU toolchain can't link the test build.
 
@@ -107,6 +107,8 @@ This makes a throwaway issuer account, deploys all five contracts to testnet and
 - **Older assets don't fit well.** A classic Stellar asset can only be frozen as a whole balance, so it would need a separate account for pledged shares.
 - **The buyer takes the price risk.** If the fund falls below their fixed price, borrowers may choose to default. Their cash also sits idle during the loan.
 - **If the buyer loses approval**, the lender is still repaid from the buyer's cash. The shares stay locked until they can be delivered. Whoever sends that `settle` must raise the write limit above what the dry run suggests, or the network rejects it. The website and scripts do this for you.
+- **If the issuer withdraws Lenora's permission**, open loans can still be repaid and the debt is gone for good. The shares stay locked until the issuer restores the permission or unlocks them.
+- **If the issuer removes shares after a default**, while they wait for a buyer who lost approval, the buyer has already paid and can only accept what is left.
 - **There is no grace period.** One second late is a default.
 
 ## License
