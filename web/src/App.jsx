@@ -3,6 +3,7 @@ import { addDollar, fund, server } from './chain.js'
 import { balances, getTestFunds, withdraw } from './lenora.js'
 import { readMarket } from './market.js'
 import { isLive, isTest, network } from './network.js'
+import { Menu } from './Menu.jsx'
 import { Gate } from './Gate.jsx'
 import { Portfolio } from './Portfolio.jsx'
 import { Activity, Back, Lend } from './Desk.jsx'
@@ -10,7 +11,7 @@ import { explain } from './terms.js'
 import { Mark, short, TxLink, usd } from './ui.jsx'
 import { disconnect, resume } from './wallets.js'
 
-const TABS = [['/app', 'Portfolio'], ['/app/lend', 'Lend'], ['/app/back', 'Buy'], ['/app/activity', 'Activity']]
+const TABS = [['/app', 'Portfolio', 'shell'], ['/app/lend', 'Lend', 'lend'], ['/app/back', 'Buy', 'buy'], ['/app/activity', 'Activity', 'activity']]
 const REFRESH = 12_000
 
 /** Everything about the connected wallet, kept fresh from the ledger. */
@@ -59,15 +60,15 @@ function useAccount(signer) {
 
 function Setup({ account }) {
   const { run, status, signer, me } = account
-  const start = () => run('Creating your test account', 'Your wallet is ready: 1,000 test shares and $100.', async (step) => {
+  const start = () => run('Preparing your wallet', 'You’re in. 1,000 shares and $100 to explore with.', async (step) => {
     if (status === 'new') await fund(me)
     return getTestFunds(signer, step)
   })
   return (
     <section className="setup">
-      <h1>{status === 'new' ? 'This wallet is new to Stellar testnet.' : 'Get a test fund to borrow against.'}</h1>
-      <p>Lenora’s test fund gives every wallet 1,000 free shares, plus $100 in test dollars for interest. It takes about 20 seconds and costs nothing.</p>
-      <button type="button" className="button" onClick={start} disabled={Boolean(account.busy)}>{account.busy ?? 'Set up my wallet'}</button>
+      <h1>Welcome to Lenora.</h1>
+      <p>Your demo portfolio comes with 1,000 fund shares and $100, so you can borrow, lend and buy right away.</p>
+      <button type="button" className="button" onClick={start} disabled={Boolean(account.busy)}>{account.busy ?? 'Start exploring'}</button>
     </section>
   )
 }
@@ -83,7 +84,7 @@ function Bar({ path, account, onLeave }) {
   return (
     <header className="bar">
       <a href="/" aria-label="Lenora home"><Mark height={30} /></a>
-      <nav aria-label="App">{TABS.map(([href, name]) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined}>{name}</a>)}</nav>
+      <Menu label="App" path={path} items={TABS} />
       <div className="who" ref={menu}>
         <span className="net">{network.label}</span>
         <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>{short(account.me)}</button>

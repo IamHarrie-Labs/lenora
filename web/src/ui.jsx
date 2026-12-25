@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { txUrl } from './chain.js'
 import { ONE } from './lenora.js'
-import { isTest } from './network.js'
 
-export const FUND = isTest ? 'tFUND' : 'shares'
+export const FUND = 'shares'
 
 const format = (n, min, max) => n.toLocaleString('en-US', { minimumFractionDigits: min, maximumFractionDigits: max })
 export const usd = (raw) => `$${format(Number(raw) / Number(ONE), 2, 2)}`

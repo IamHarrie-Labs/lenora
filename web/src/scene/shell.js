@@ -18,7 +18,7 @@ function surface(u, v, wave, lift) {
   const reach = 2.1 * Math.pow(Math.max(0.02, Math.cos(angle)), 0.42)
   const r = v * reach * (1 + 0.035 * rib * smooth(0.55, 1, v))
   const side = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 3.2)))
-  const dome = 0.66 * Math.pow(v, 0.62) * (1 - Math.pow(v, 3.4)) * side
+  const dome = 0.9 * Math.pow(v, 0.62) * (1 - Math.pow(v, 3.4)) * side
   const y = dome - lift * (1 - smooth(0.9, 1, v)) + wave * 0.05 * rib * Math.pow(v, 0.9)
   return [Math.sin(angle) * r, y, Math.cos(angle) * r]
 }
@@ -64,6 +64,45 @@ function valve(wave) {
   return g
 }
 
+export const PEARL = 0.43
+const FLOOR = -0.7
+
+/**
+ * The pearl's way out: it rolls up the inside of the lower valve, over the lip
+ * and down to the floor. Each height is the lowest the pearl can sit without
+ * cutting into the shell. Returns a function from 0..1 to a position, at an even speed.
+ */
+export function wayOut() {
+  const bowl = []
+  for (let i = 0; i <= 240; i++) for (let j = 1; j <= 90; j++) {
+    const [x, y, z] = surface((i / 240) * 2 - 1, j / 90, -1, 0.055)
+    bowl.push([x, -y, z])
+  }
+  const rest = (x, z) => {
+    let y = FLOOR + PEARL
+    for (const [bx, by, bz] of bowl) {
+      const gap = PEARL * PEARL - (bx - x) ** 2 - (bz - z) ** 2
+      if (gap > 0) y = Math.max(y, by + Math.sqrt(gap))
+    }
+    return y + 0.004
+  }
+  const points = [], STEPS = 160
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS
+    const x = 2.75 * Math.pow(t, 1.25), z = 1.21 + 1.75 * t
+    points.push([x, rest(x, z), z])
+  }
+  const far = [0]
+  for (let i = 1; i <= STEPS; i++) far.push(far[i - 1] + Math.hypot(...points[i].map((v, k) => v - points[i - 1][k])))
+  return (t) => {
+    const goal = Math.min(1, Math.max(0, t)) * far[STEPS]
+    let i = 1
+    while (i < STEPS && far[i] < goal) i++
+    const f = (goal - far[i - 1]) / (far[i] - far[i - 1])
+    return points[i].map((v, k) => mix(points[i - 1][k], v, f))
+  }
+}
+
 /** Soft white panels to reflect, like a product photographer's studio. */
 function studio(renderer) {
   const room = new Scene()
@@ -85,10 +124,10 @@ function studio(renderer) {
 
 /** Every value that changes as the story moves. */
 export const POSES = {
-  open: { open: 1.32, x: 0, y: 0, z: 0, roll: 0, turn: 0, tilt: 0, dist: 1, sx: 0, sy: 0 },
-  shut: { open: 0.0, x: 0, y: 0, z: 0, roll: 0, turn: -0.5, tilt: 0.16, dist: 1.02, sx: 0, sy: 0 },
-  free: { open: 1.42, x: 0, y: 0.12, z: 0.1, roll: 1.2, turn: 0.32, tilt: -0.02, dist: 0.95, sx: 0, sy: 0 },
-  gone: { open: 1.22, x: 2.5, y: -0.3, z: 1.5, roll: 5, turn: 0.18, tilt: 0.1, dist: 1.12, sx: 0, sy: 0 },
+  open: { open: 1.32, out: 0, turn: 0, tilt: 0, dist: 1, sx: 0, sy: 0 },
+  shut: { open: 0, out: 0, turn: -0.5, tilt: 0.16, dist: 1.02, sx: 0, sy: 0 },
+  free: { open: 1.42, out: 0, turn: 0.32, tilt: -0.02, dist: 0.95, sx: 0, sy: 0 },
+  gone: { open: 1.22, out: 1, turn: 0.1, tilt: 0.1, dist: 1.12, sx: 0, sy: 0 },
 }
 
 export function createShell(canvas, { shadow = 0.2 } = {}) {
@@ -117,11 +156,12 @@ export function createShell(canvas, { shadow = 0.2 } = {}) {
   shell.add(top)
   shell.position.z = -1.1
 
-  const pearl = add(new SphereGeometry(0.47, 96, 64), new MeshPhysicalMaterial({
+  const pearl = add(new SphereGeometry(PEARL, 96, 64), new MeshPhysicalMaterial({
     color: '#f5e6e6', roughness: 0.2, metalness: 0.42, clearcoat: 1, clearcoatRoughness: 0.05,
     iridescence: 0.8, iridescenceIOR: 1.6, iridescenceThicknessRange: [300, 400],
   }), shell)
   scene.add(shell)
+  const path = wayOut()
 
   const sun = new DirectionalLight('#fff6ee', 2.3)
   sun.position.set(-3.2, 6.5, 4)
@@ -135,7 +175,7 @@ export function createShell(canvas, { shadow = 0.2 } = {}) {
   scene.add(sun, new AmbientLight('#ffffff', 0.25))
   const floor = new Mesh(new PlaneGeometry(40, 40), new ShadowMaterial({ opacity: shadow, color: '#2a1420' }))
   floor.rotation.x = -Math.PI / 2
-  floor.position.y = -0.7
+  floor.position.y = FLOOR
   floor.receiveShadow = true
   scene.add(floor)
 
@@ -154,8 +194,7 @@ export function createShell(canvas, { shadow = 0.2 } = {}) {
   /** Draw one moment: a pose, plus a small sway in radians. */
   function draw(pose, sway = { x: 0, y: 0 }, breath = 0) {
     top.rotation.x = -(pose.open + (pose.open > 0.3 ? breath * 0.02 : 0))
-    pearl.position.set(pose.x, -0.08 + pose.y, 1.12 + pose.z)
-    pearl.rotation.set(0.3, 0.4, -pose.roll)
+    pearl.position.set(...path(pose.out))
     shell.rotation.y = pose.turn + sway.x
     const wide = Math.max(1, 1.25 / camera.aspect)
     const d = 9.6 * pose.dist * wide, lift = 0.36 + pose.tilt + sway.y

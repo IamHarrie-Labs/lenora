@@ -1,15 +1,15 @@
-import '@fontsource-variable/instrument-sans/standard.css'
+import '@fontsource-variable/instrument-sans/wght.css'
 import './style.css'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Home from './Home.jsx'
-import { isLive, network } from './network.js'
-import { Missing, Proof, Risks } from './Pages.jsx'
+import { Menu } from './Menu.jsx'
+import { Missing, Proof, Safety } from './Pages.jsx'
 import { Mark } from './ui.jsx'
 
 const App = lazy(() => import('./App.jsx'))
 
-const PAGES = { '/': [Home, 'Lenora: borrow without letting go'], '/proof': [Proof, 'Proof · Lenora'], '/risks': [Risks, 'Risks · Lenora'] }
+const PAGES = { '/': [Home, 'Lenora: borrow without letting go'], '/proof': [Proof, 'Proof · Lenora'], '/safety': [Safety, 'Safety · Lenora'], '/risks': [Safety, 'Safety · Lenora'] }
 const APP = { '/app': 'Portfolio', '/app/lend': 'Lend', '/app/back': 'Buy', '/app/activity': 'Activity' }
 const here = () => location.pathname.replace(/\/+$/, '') || '/'
 
@@ -18,17 +18,14 @@ function Site({ path, children }) {
     <>
       <header className="top">
         <a href="/" aria-label="Lenora home"><Mark /></a>
-        <nav aria-label="Main">
-          <a href="/#compare">Compare</a><a href="/#who">Who it’s for</a>
-          <a href="/proof" aria-current={path === '/proof' ? 'page' : undefined}>Proof</a><a href="/risks" aria-current={path === '/risks' ? 'page' : undefined}>Risks</a>
-        </nav>
+        <Menu label="Main" path={path === '/risks' ? '/safety' : path} items={[['/', 'Home', 'home'], ['/proof', 'Proof', 'proof'], ['/safety', 'Safety', 'shield']]} />
         <a className="button" href="/app">Open app</a>
       </header>
       {children}
       <footer>
         <Mark dark height={40} />
-        <nav aria-label="Footer"><a href="/app">Portfolio</a><a href="/app/lend">Lend</a><a href="/app/back">Buy</a><a href="/proof">Proof</a><a href="/risks">Risks</a></nav>
-        <p>{isLive ? `Runs on Stellar ${network.label}.` : `Not open on Stellar ${network.label} yet.`} Not audited. Lenora is software, not a bank or an adviser.</p>
+        <nav aria-label="Footer"><a href="/app">Portfolio</a><a href="/app/lend">Lend</a><a href="/app/back">Buy</a><a href="/proof">Proof</a><a href="/safety">Safety</a></nav>
+        <p>Borrow without letting go.</p>
       </footer>
     </>
   )

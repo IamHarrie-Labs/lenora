@@ -31,7 +31,7 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
       <div className="loan-act">
         {as === 'borrower' && loan.status === OPEN && !late && !short && act(`Repay ${usd(loan.due)}`, 'Repaying your loan', 'Repaid. Your shares are unlocked.', () => repay(signer, loan.id))}
         {short && !late && (isTest
-          ? act('Get test dollars', 'Getting test dollars', 'Added $1,000 in test dollars.', () => getTestDollars(signer, 1000n * ONE), true)
+          ? act('Add $1,000', 'Adding demo dollars', 'Added $1,000.', () => getTestDollars(signer, 1000n * ONE), true)
           : <p className="note bad">You need {usd(loan.due - wallet.cash)} more</p>)}
         {late && act('Close the loan', 'Closing the loan', 'Closed. Everyone has been paid what they were owed.', () => settle(signer, loan.id))}
         {loan.status === DELIVERY && act('Deliver the shares', 'Delivering the shares', 'The shares are with the buyer.', () => deliver(signer, loan.id), true)}
@@ -89,12 +89,12 @@ function Ticket({ account, onPreview }) {
         hint={shares > 0n && !sharesError ? `Up to ${usd(most)}` : 'Choose your shares first'} onMax={most > 0n && !sharesError ? () => setCash(plain((most / 100_000n) * 100_000n)) : null} />
       <Choices legend="Repay within" value={offer.term_secs} onChange={setLength} options={offers.map((o) => ({ value: o.term_secs, title: term(o.term_secs), note: `${percent(o.interest_bps)} interest` }))} />
       <Choices legend="If you don’t repay, the buyer pays" value={bid.price} onChange={setPrice} options={bids.map((b) => ({ value: b.price, title: `${usd(b.price)} a share`, note: `${percent(b.fee_bps)} fee now` }))} />
-      {q && !tiny && enoughCover && <Rows items={[
+      {q && !tiny && enoughCover && <div className="terms"><Rows items={[
         ['You receive now', usd(q.received), true],
         ['Buyer’s fee, taken from it', usd(q.fee)],
         [`You repay by ${offer.term_secs < 86_400n ? dayTime(opened + Number(offer.term_secs) * 1000) : day(opened + Number(offer.term_secs) * 1000)}`, usd(q.due)],
         ['If you don’t, you still get', usd(q.surplus)],
-      ]} />}
+      ]} /></div>}
       {tiny && <p className="note bad">The buyer’s fee is more than this loan. Borrow more, or lock fewer shares.</p>}
       {!enoughCover && <p className="note bad">This buyer can cover {usd(bid.cash)}. Lock fewer shares.</p>}
       <button className="button wide" disabled={!good || tiny || !enoughCover || Boolean(busy)}>{busy ?? (q && !tiny ? `Lock ${units(shares)} shares and borrow ${usd(cash)}` : 'Enter an amount')}</button>

@@ -13,7 +13,7 @@ function Cash({ account }) {
   const { wallet, run, signer, busy } = account
   return (
     <p className="cash-line">You have <b>{usd(wallet.cash)}</b>
-      {isTest && <button type="button" className="link" disabled={Boolean(busy)} onClick={() => run('Getting test dollars', 'Added $10,000 in test dollars.', () => getTestDollars(signer, 10_000n * ONE))}>Get $10,000 in test dollars</button>}
+      {isTest && <button type="button" className="link" disabled={Boolean(busy)} onClick={() => run('Adding demo dollars', 'Added $10,000.', () => getTestDollars(signer, 10_000n * ONE))}>Add $10,000</button>}
     </p>
   )
 }
@@ -50,7 +50,7 @@ export function Lend({ account }) {
         <Cash account={account} />
         <Field id="offer-cash" label="Dollars to lend" unit="USD" value={cashText} onChange={setCash} error={cashError} hint="Take back what isn’t borrowed at any time" onMax={wallet.cash > 0n ? () => setCash(plain(wallet.cash)) : null} />
         <Field id="offer-rate" label="Interest for the whole loan" unit="%" value={rateText} onChange={setRate} error={rateError} hint={good ? `${usd(earn)} if all of it is borrowed` : 'Fixed when the loan opens'} />
-        <Choices legend="Loan length" value={length} onChange={setLength} options={[...(isTest ? [300n] : []), 7n * DAY, 14n * DAY, 30n * DAY].map((t) => ({ value: t, title: term(t), note: good && t >= DAY ? `${percent(Math.round((bps * 365) / (Number(t) / 86_400)))} a year` : t < DAY ? 'For testing' : 'Fixed' }))} />
+        <Choices legend="Loan length" value={length} onChange={setLength} options={[...(isTest ? [300n] : []), 7n * DAY, 14n * DAY, 30n * DAY].map((t) => ({ value: t, title: term(t), note: good && t >= DAY ? `${percent(Math.round((bps * 365) / (Number(t) / 86_400)))} a year` : t < DAY ? 'Quick' : 'Fixed' }))} />
         <button className="button wide" disabled={!good || Boolean(busy)}>{busy ?? (good ? `Offer ${usd(cash)}` : 'Enter an amount')}</button>
         <p className="note">If the issuer removes a borrower’s pledged shares, the lender carries that loss.</p>
       </form>
@@ -83,7 +83,7 @@ export function Back({ account }) {
       <form className="ticket" onSubmit={submit}>
         <h2>New bid</h2>
         {!wallet.approved && <div className="callout"><p>Only holders the fund’s issuer approved can buy its shares. This wallet isn’t approved.</p>
-          {isTest && <button type="button" className="button plain" disabled={Boolean(busy)} onClick={() => run('Asking the test fund for approval', 'This wallet is approved.', () => regainApproval(signer))}>Get approved on testnet</button>}</div>}
+          {isTest && <button type="button" className="button plain" disabled={Boolean(busy)} onClick={() => run('Requesting approval', 'This wallet is approved.', () => regainApproval(signer))}>Request approval</button>}</div>}
         <Cash account={account} />
         <Field id="bid-cash" label="Dollars to lock" unit="USD" value={cashText} onChange={setCash} error={cashError} hint="Take back what isn’t backing a loan at any time" onMax={wallet.cash > 0n ? () => setCash(plain(wallet.cash)) : null} />
         <Field id="bid-price" label="Price you’ll pay per share" unit="USD" value={priceText} onChange={setPrice} error={priceError} hint={cash > 0n && price > 0n ? `Buys up to ${units((cash * ONE) / price)} shares` : 'Fixed for every loan you back'} />

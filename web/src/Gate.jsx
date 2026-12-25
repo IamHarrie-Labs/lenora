@@ -28,12 +28,12 @@ export function Gate({ onEnter }) {
       <div className="door"><a href="/" aria-label="Lenora home"><Mark dark height={34} /></a><Stage poseAt={poseAt} shadow={0.5} /></div>
       <section>
         <div>
-          <h1>{isLive ? 'Connect your wallet' : 'Not open yet'}</h1>
-          {isLive ? <p>Your wallet is your login. Lenora can’t see your keys or move anything without your signature.</p>
+          <h1>{isLive ? 'Connect your wallet' : 'Opening soon'}</h1>
+          {isLive ? <p>Your wallet is your login. Nothing moves without your signature.</p>
             : <p>Lenora will open on {network.label} when the first fund issuer gives it permission.</p>}
           {isLive && isTest && (
             <button type="button" className="practice" disabled={Boolean(busy)} onClick={() => enter('practice', async () => connectPractice())}>
-              <b>Try a practice wallet</b><small>No install, free test money</small>
+              <b>Explore with a demo wallet</b><small>Nothing to install</small>
             </button>
           )}
           {isLive && <ul>{(wallets ?? []).map((w) => (
@@ -44,7 +44,7 @@ export function Gate({ onEnter }) {
             {!wallets && <li className="wait">Looking for wallets</li>}
           </ul>}
           {error && <p className="note bad" role="alert">{error}</p>}
-          <p className="note">{isTest ? 'Testnet: nothing here is real money.' : 'Lenora has not been audited.'} <a href="/risks">Read the risks</a></p>
+          <p className="note"><a href="/safety">How Lenora protects you</a></p>
         </div>
       </section>
     </main>

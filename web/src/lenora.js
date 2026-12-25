@@ -72,9 +72,9 @@ export const withdraw = (who) => call(who, ids.lenora, 'withdraw', addr(who.publ
 /** Testnet only: approve this wallet with the test fund and hand it 1,000 shares and $100. */
 export async function getTestFunds(key, onStep = () => {}) {
   const me = addr(key.publicKey())
-  onStep('Getting $100 in test dollars')
+  onStep('Adding $100')
   await call(key, ids.dollar, 'drip', me, i128(100n * ONE))
-  onStep('Getting 1,000 test shares')
+  onStep('Adding 1,000 shares')
   return call(key, ids.faucet, 'join', me)
 }
 export const getTestDollars = (key, amount) => call(key, ids.dollar, 'drip', addr(key.publicKey()), i128(amount))
