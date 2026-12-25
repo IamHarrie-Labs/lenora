@@ -40,7 +40,7 @@ export function Name({ account }) {
 export function Address({ account }) {
   return (
     <span className="address"><code>{short(account.me)}</code><Copy text={account.me} label="Copy address" />
-      <a className="icon-button" href={`${network.explorer}/account/${account.me}`} target="_blank" rel="noreferrer" aria-label="View on Stellar Expert" title="View on Stellar Expert"><Icon name="out" /></a></span>
+      <a className="icon-button" href={`${network.explorer}/${account.signer.kind === 'passkey' ? 'contract' : 'account'}/${account.me}`} target="_blank" rel="noreferrer" aria-label="View on Stellar Expert" title="View on Stellar Expert"><Icon name="out" /></a></span>
   )
 }
 

@@ -13,7 +13,7 @@ Lenora is a lending contract for tokenized funds on Stellar. Your shares lock in
 
 **[Watch the demo video](https://youtu.be/Ju6b9g14mak)** (1 minute 51 seconds)
 
-**Open the app: [uselenora.vercel.app](https://uselenora.vercel.app)**. Connect a Stellar wallet and your account is set up for you.
+**Open the app: [uselenora.vercel.app](https://uselenora.vercel.app)**. Open an account with your fingerprint, face or device PIN, or connect a Stellar wallet. It is set up for you in seconds.
 
 Built for Stellar Hacks: Full Orbit. Lenora is live on **Stellar testnet**, and we are working towards an independent audit before it opens on mainnet.
 
@@ -28,7 +28,7 @@ npm run demo
 
 In about four minutes, this opens three real loans on testnet. One is repaid and two default, one of them after the buyer loses the issuer's approval. It also misses a loan from an ordinary lender, to show what goes wrong without Lenora. It checks every balance, prints a link for every transaction, and exits with an error if anything is off.
 
-To use the app, open [uselenora.vercel.app/app](https://uselenora.vercel.app/app), or run `npm run dev` and open http://localhost:5199. Connect Varial (formerly Freighter), xBull or Albedo, set to testnet. A new wallet is opened, approved and given 1,000 shares and $1,000 in testnet funds. Then you can:
+To use the app, open [uselenora.vercel.app/app](https://uselenora.vercel.app/app), or run `npm run dev` and open http://localhost:5199. Choose **Create an account** to open one with a passkey, or connect Varial (formerly Freighter), xBull or Albedo, set to testnet. A new account is opened, approved and given 1,000 shares and $1,000 in testnet funds. Then you can:
 
 - **Borrow** against your shares, and repay or let the deadline pass
 - **Lend** at your own rate and length
@@ -132,6 +132,7 @@ The launch refuses to deploy code that differs from what ran on testnet, and car
 | Loan contract | Live | The same code |
 | Fund | Our own fund token, built on OpenZeppelin's regulated token | A fund whose issuer grants the `lien` role |
 | Dollar | Our own testnet dollar | USDC |
+| Passkey accounts | OpenZeppelin's smart account contract, through Stellar's Smart Account Kit. Your browser keeps a separate testnet account that pays the network fees | The same contract, with a fee sponsor |
 | Approvals | A list of approved holders that new accounts join automatically | The issuer's own checks |
 | Loans, refusals and defaults | Real transactions between separate accounts | The same |
 

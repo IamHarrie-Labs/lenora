@@ -98,6 +98,7 @@ footer { background: var(--deep); color: var(--on-deep); padding: 60px var(--gut
 /* ---- Gate ---- */
 .gate { display: grid; grid-template-columns: 1.15fr 1fr; min-height: 100vh; } .door { position: relative; background: radial-gradient(90% 70% at 50% 58%, #4b2b4f, var(--deep) 78%); overflow: hidden; } .door > a { position: absolute; z-index: 2; left: 40px; top: 32px; } .door .stage { position: absolute; inset: 0; }
 .gate > section { display: grid; place-items: center; padding: 48px 28px; background: var(--paper); } .gate section > div { width: min(400px, 100%); } .gate h1 { font-size: 2.9rem; } .gate h1 + p { margin: 18px 0 30px; color: var(--soft); }
+.passkey { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .passkey .button { padding: 0 12px; white-space: nowrap; min-height: 54px; } .passkey p { grid-column: 1 / -1; margin: 22px 0 8px; color: var(--soft); }
 .gate li button, .gate li a { width: 100%; min-height: 62px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 0; border-top: 1px solid var(--line); background: none; padding: 0 4px; text-align: left; text-decoration: none; } .gate li:last-child { border-bottom: 1px solid var(--line); } .gate li button:hover, .gate li a:hover { background: var(--wash); }
 .gate small { color: var(--soft); font-size: .92rem; } .gate b { font-weight: 600; } .gate button:disabled { opacity: .6; cursor: wait; } .gate li.wait { padding: 18px 4px; } .gate .note { margin-top: 22px; }
 

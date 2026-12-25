@@ -56,6 +56,7 @@ const REASONS = {
 export function explain(error) {
   if (REASONS[error?.code]) return REASONS[error.code]
   const text = String(error?.message ?? error)
+  if (error?.name === 'NotAllowedError' || /timed out or was not allowed/i.test(text)) return 'The passkey wasn’t confirmed. Nothing was sent.'
   if (/declin|reject|denied|cancel|closed/i.test(text) && !/network rejected/i.test(text)) return 'You cancelled in your wallet. Nothing was sent.'
   if (/insufficient|balance is not sufficient|Error\(Contract, #100\)/i.test(text)) return 'This wallet doesn’t hold enough for that.'
   if (/queue full|retry later|too many requests/i.test(text)) return 'Stellar is busy right now. Nothing was sent. Try again in a moment.'

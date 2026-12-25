@@ -81,16 +81,16 @@ export const cancelBid = (buyer, bid) => call(buyer, ids.lenora, 'cancel_bid', i
 export const withdraw = (who) => call(who, ids.lenora, 'withdraw', addr(who.publicKey()))
 
 /**
- * Testnet only: open this account, approve it with the test fund and hand it
+ * Testnet only: open this account if it needs opening, approve it with the test fund and hand it
  * 1,000 shares and $1,000. Throwaway helpers send everything at once, so the
  * person setting up has nothing to sign.
  */
-export async function getTestFunds(who, { isNew }) {
+export async function getTestFunds(who, { open } = {}) {
   const me = addr(who)
   const [joined] = await Promise.all([
     newWallet().then((helper) => call(helper, ids.faucet, 'join', me)),
     newWallet().then((helper) => call(helper, ids.dollar, 'drip', me, i128(1_000n * ONE))),
-    isNew && fund(who),
+    open?.(),
   ])
   return joined
 }
@@ -118,17 +118,17 @@ export const ordinaryClaim = (lender, borrower, loan) =>
     like: { who: borrower.publicKey(), op: invokeOp(ids.ordinary, 'repay', [idOf(loan)]) },
   })
 
-export const getLoan = (from, id) => read(from, ids.lenora, 'loan', idOf(id))
+export const getLoan = (id) => read(ids.lenora, 'loan', idOf(id))
 
 export async function balances(who) {
   const a = addr(who)
   const [shares, locked, cash, credit, approved] = await Promise.all([
-    read(who, ids.fund, 'balance', a),
-    read(who, ids.fund, 'get_frozen_tokens', a),
+    read(ids.fund, 'balance', a),
+    read(ids.fund, 'get_frozen_tokens', a),
     // Real USDC refuses to answer for a wallet that hasn't added it yet.
-    read(who, ids.dollar, 'balance', a).catch((e) => { if (e.code === 13) return null; throw e }),
-    read(who, ids.lenora, 'credit', a),
-    ids.rules ? read(who, ids.rules, 'is_approved', a) : true,
+    read(ids.dollar, 'balance', a).catch((e) => { if (e.code === 13) return null; throw e }),
+    read(ids.lenora, 'credit', a),
+    ids.rules ? read(ids.rules, 'is_approved', a) : true,
   ])
   return { shares, locked, free: shares - locked, cash: cash ?? 0n, needsDollar: cash === null, credit, approved }
 }

@@ -24,7 +24,7 @@ const SECTIONS = [
     <p>That approval is what makes lending difficult. If a borrower disappears, the lender usually can’t take the shares, because the issuer never approved the lender. Lenora adds a third person to solve this. An approved buyer agrees on a price before the loan starts and sets the cash aside, so the lender can be repaid in dollars.</p>
   </>],
   ['borrow', 'How to borrow', () => <>
-    <p>You need a Stellar wallet that already holds shares in the fund.</p>
+    <p>You need a Lenora account or a Stellar wallet that holds shares in the fund.</p>
     <Steps items={[
       ['Choose how many shares to lock', 'They stay in your wallet. Locking means you can’t sell or send them until the loan is over. Your other shares are free to use.'],
       ['Choose how much to borrow', 'The app shows the most you can take, which depends on the price the buyer has promised for your shares.'],
@@ -110,6 +110,10 @@ const SECTIONS = [
     ['Can Lenora move my shares or change my loan?', 'No. The loan contract has no owner and no way to change it. It can only do what you signed for.'],
     ['Can the issuer still freeze my wallet?', 'Yes. An issuer keeps the powers the law gives it, and Lenora can’t override them.'],
     ['Where is my interest after a loan is repaid?', 'It waits in Portfolio until you collect it. We built it this way so that nobody can block a repayment by refusing to receive money.'],
+    ...(isTest ? [
+      ['Do I need a wallet?', 'No. You can open an account with your fingerprint, your face or your device PIN. This is called a passkey, and your phone or computer keeps it for you. If you already use a Stellar wallet, you can connect that instead.'],
+      ['How do I sign in on another device?', 'Choose Sign in and pick the same passkey. Passkeys saved with Google, Apple or a password manager follow you to your other devices. One saved to a single device works only there.'],
+    ] : []),
     ['Which wallets work?', isTest ? 'Varial (formerly Freighter), xBull and Albedo. Albedo opens in your browser, so there is nothing to install.' : 'Varial (formerly Freighter), xBull, Albedo and LOBSTR.'],
   ].map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>],
 ]

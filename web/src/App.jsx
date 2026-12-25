@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { addDollar, server } from './chain.js'
+import { addDollar, exists } from './chain.js'
 import { balances, getTestFunds, withdraw } from './lenora.js'
 import { readMarket } from './market.js'
 import { isLive, isTest } from './network.js'
@@ -30,9 +30,9 @@ function useAccount(signer) {
     // Answers can arrive out of order. Show each one unless a newer one is already up.
     const newest = () => mine > shown.current && Boolean(shown.current = mine)
     try {
-      const exists = await server.getAccount(me).then(() => true, (e) => { if (/not found/i.test(e.message)) return false; throw e })
-      const [mineNow, market] = await Promise.all([exists ? balances(me) : null, readMarket(me)])
-      if (newest()) setState({ status: exists ? 'ready' : 'new', wallet: mineNow, market })
+      const opened = await exists(me)
+      const [mineNow, market] = await Promise.all([opened ? balances(me) : null, readMarket(me)])
+      if (newest()) setState({ status: opened ? 'ready' : 'new', wallet: mineNow, market })
     } catch (e) {
       if (newest()) setState((s) => (s.wallet ? { ...s, stale: true } : { status: 'failed', error: explain(e) }))
     }
@@ -65,8 +65,8 @@ function useAccount(signer) {
 
 /** On testnet a new wallet is opened, approved and funded, while the person looks around. */
 function Setup({ account }) {
-  const { status, me, run, busy, notice } = account
-  const start = () => run('Setting up your account', 'Your account is ready.', () => getTestFunds(me, { isNew: status === 'new' }))
+  const { status, me, signer, run, busy, notice } = account
+  const start = () => run('Setting up your account', 'Your account is ready.', () => getTestFunds(me, { open: status === 'new' ? signer.open : null }))
   const began = useRef(false)
   useEffect(() => { if (!began.current) { began.current = true; start() } }, [])
   return (
@@ -92,7 +92,7 @@ function Notice({ account }) {
   useEffect(() => { if (notice?.good) { const t = setTimeout(clear, 9000); return () => clearTimeout(t) } }, [notice])
   return (
     <div className="notices" aria-live="polite">
-      {busy && <p className="toast"><i className="spin" />{busy}{!account.settingUp && <small>Approve it in {account.signer.name}</small>}</p>}
+      {busy && <p className="toast"><i className="spin" />{busy}{!account.settingUp && <small>{account.signer.ask}</small>}</p>}
       {!busy && notice && <p className={notice.good ? 'toast' : 'toast bad'} role={notice.good ? undefined : 'alert'}>{notice.text}{notice.hash && <TxLink hash={notice.hash} />}<button type="button" className="icon-button" aria-label="Dismiss" title="Dismiss" onClick={clear}><Icon name="close" /></button></p>}
     </div>
   )

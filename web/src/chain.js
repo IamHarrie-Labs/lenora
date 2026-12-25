@@ -1,7 +1,7 @@
 // Talks to Stellar. Used by the website, the demo and the deploy script.
 import {
-  Address, Asset, Keypair, Operation, TransactionBuilder,
-  nativeToScVal, rpc, scValToNative, xdr,
+  Account, Address, Asset, Keypair, Operation, TransactionBuilder,
+  StrKey, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk'
 import { network } from './network.js'
 
@@ -49,6 +49,13 @@ export async function fund(publicKey) {
   }
   throw new Error('The new account did not appear on testnet in time.')
 }
+
+/** Is this account, or contract account, on the ledger? */
+export const exists = (address) =>
+  (StrKey.isValidContract(address)
+    ? server.getContractData(address, xdr.ScVal.scvLedgerKeyContractInstance())
+    : server.getAccount(address)
+  ).then(() => true, (e) => { if (/not found/i.test(e.message)) return false; throw e })
 
 const builder = (account) =>
   new TransactionBuilder(account, { fee: FEE, networkPassphrase: network.passphrase }).setTimeout(180)
@@ -103,23 +110,37 @@ function allowMoreWrites(sim, bytes) {
 }
 
 /**
- * Simulate, sign and submit any single operation. Returns { hash, value }.
+ * Simulate, sign and submit any single operation. Returns { hash, ledger, value }.
  *
  * The ledger can change between the dry run and the real thing. A transaction
  * that fails for that reason changes nothing, so it is safe to try again. A call
  * that breaks a rule fails its dry run instead, and isn't retried.
  *
+ * `key` can also be a passkey account. Someone else then sends the transaction
+ * and pays the fee, and the account approves only the contract call inside it.
+ *
  * `spareWriteBytes` raises the write limit the dry run suggests; see `settle`.
  */
 export async function submit(key, op, { spareWriteBytes = 0 } = {}) {
+  const sender = key.feePayer ? await key.feePayer() : key
+  let approved = !key.authorize
   for (let attempt = 1; ; attempt++) {
-    const tx = builder(await server.getAccount(key.publicKey())).addOperation(op).build()
+    const tx = builder(await server.getAccount(sender.publicKey())).addOperation(op).build()
     const sim = await dryRun(tx)
     if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
+    const asks = approved ? [] : sim.result.auth
+    approved = true
+    if (asks.length) {
+      const auth = []
+      for (const entry of asks) auth.push(await key.authorize(entry))
+      op = Operation.invokeHostFunction({ func: tx.operations[0].func, auth })
+      attempt--
+      continue // the dry run has to include the approval to cost it correctly
+    }
     if (spareWriteBytes) allowMoreWrites(sim, spareWriteBytes)
-    const { hash, result } = await sendAndWait(rpc.assembleTransaction(tx, sim).build(), key)
+    const { hash, result } = await sendAndWait(rpc.assembleTransaction(tx, sim).build(), sender)
     if (result.status === 'SUCCESS') {
-      return { hash, value: result.returnValue ? scValToNative(result.returnValue) : undefined }
+      return { hash, ledger: result.ledger, value: result.returnValue ? scValToNative(result.returnValue) : undefined }
     }
     if (result.status !== 'FAILED' || attempt === 4) {
       throw new CallError(`Transaction ${result.status}`, hash)
@@ -138,9 +159,11 @@ export async function addDollar(key) {
 
 export const call = (key, contract, fn, ...args) => submit(key, invokeOp(contract, fn, args))
 
-/** Read from a contract without a transaction. */
-export async function read(from, contract, fn, ...args) {
-  const tx = builder(await server.getAccount(from)).addOperation(invokeOp(contract, fn, args)).build()
+const NOBODY = StrKey.encodeEd25519PublicKey(new Uint8Array(32))
+
+/** Read from a contract without a transaction, so it doesn't matter who asks. */
+export async function read(contract, fn, ...args) {
+  const tx = builder(new Account(NOBODY, '0')).addOperation(invokeOp(contract, fn, args)).build()
   const sim = await dryRun(tx)
   if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
   return scValToNative(sim.result.retval)

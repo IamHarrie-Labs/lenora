@@ -11,13 +11,13 @@ npm install
 npm run demo
 ```
 
-Node 22 or newer is all you need. The command opens three new loans on Stellar testnet, plus one with an ordinary lender to compare, checks every balance and prints a link for every transaction. To use the app, open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and connect a wallet. The side-by-side comparison is on the [proof page](https://uselenora.vercel.app/proof).
+Node 22 or newer is all you need. The command opens three new loans on Stellar testnet, plus one with an ordinary lender to compare, checks every balance and prints a link for every transaction. To use the app, open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and create an account. The side-by-side comparison is on the [proof page](https://uselenora.vercel.app/proof).
 
 ### Or in the browser, in about two minutes
 
-Use Varial (formerly Freighter) or xBull set to testnet, or Albedo, which opens in the browser with nothing to install.
+There is nothing to install. Your fingerprint, face or device PIN opens an account. Varial (formerly Freighter), xBull and Albedo work too, set to testnet.
 
-1. Open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and connect your wallet. A new wallet is opened, approved and given 1,000 shares and $1,000 in testnet funds in about ten seconds.
+1. Open [uselenora.vercel.app/app](https://uselenora.vercel.app/app) and choose **Create an account**, then confirm the passkey. The account is opened, approved and given 1,000 shares and $1,000 in testnet funds in about ten seconds.
 2. **Portfolio:** press the borrow button. The dollars arrive and the shares lock in the same wallet. Then repay, and they unlock.
 3. **Lend:** post an offer, see it in the market, and take back whatever hasn't been borrowed.
 4. **Buy:** lock cash at your price and see your bid join the market.

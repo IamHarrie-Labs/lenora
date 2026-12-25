@@ -31,7 +31,7 @@ export async function compareLoans(onStep) {
   const locked = await borrow(borrower, { offer: offer.value, bid: bid.value, ...LOAN })
   const kept = (await balances(borrowerId)).locked
 
-  const { deadline } = await getLoan(borrowerId, locked.value)
+  const { deadline } = await getLoan(locked.value)
   onStep('Letting both deadlines pass, about a minute…')
   while ((await ledgerTime()) <= Number(deadline)) await new Promise((r) => setTimeout(r, 3000))
 

@@ -82,7 +82,7 @@ async function approved(who) {
   if (!ids.rules) return true // the contract still checks when a loan opens
   const known = approvals.get(who)
   if (known && Date.now() - known.at < 60_000) return known.ok
-  const ok = await read(who, ids.rules, 'is_approved', addr(who)).catch(() => false)
+  const ok = await read(ids.rules, 'is_approved', addr(who)).catch(() => false)
   approvals.set(who, { ok, at: Date.now() })
   return ok
 }

@@ -1,5 +1,6 @@
 // Connects a Stellar wallet. Lenora never sees its secret key.
 import { TransactionBuilder } from '@stellar/stellar-sdk'
+import { fund } from './chain.js'
 import { isTest, network, networkName } from './network.js'
 
 const SESSION = `lenora-session-${networkName}`
@@ -61,7 +62,8 @@ const remember = (session) => localStorage.setItem(SESSION, JSON.stringify(sessi
 
 function walletSigner(id, address) {
   return {
-    kind: id, name: OPTIONS[id].name, publicKey: () => address,
+    kind: id, name: OPTIONS[id].name, ask: `Approve it in ${OPTIONS[id].name}`,
+    publicKey: () => address, open: () => fund(address),
     async signTx(tx) {
       const signed = await OPTIONS[id].sign(tx.toXDR(), address)
       const out = TransactionBuilder.fromXDR(signed, network.passphrase)
@@ -72,6 +74,28 @@ function walletSigner(id, address) {
   }
 }
 
+// ---- Passkey accounts, for people without a wallet ----
+
+const passkey = () => import('./passkey.js')
+export const hasPasskeys = () => Boolean(network.passkeys && globalThis.PublicKeyCredential)
+
+function passkeySigner(account) {
+  return {
+    kind: 'passkey', name: 'Passkey', ask: 'Confirm with your passkey', publicKey: () => account.address,
+    open: () => passkey().then((m) => m.openAccount(account)),
+    feePayer: () => passkey().then((m) => m.feePayer()),
+    authorize: (entry) => passkey().then((m) => m.authorize(entry, account)),
+  }
+}
+
+async function usePasskey(how) {
+  const account = await (await passkey())[how]()
+  remember({ id: 'passkey', ...account })
+  return passkeySigner(account)
+}
+export const createAccount = () => usePasskey('createAccount')
+export const signIn = () => usePasskey('signIn')
+
 export async function connect(id) {
   const address = await OPTIONS[id].connect()
   if (!address) throw new Error('The wallet did not share an address.')
@@ -81,7 +105,8 @@ export async function connect(id) {
 
 export function resume() {
   try {
-    const { id, address } = JSON.parse(localStorage.getItem(SESSION))
+    const { id, address, ...rest } = JSON.parse(localStorage.getItem(SESSION))
+    if (id === 'passkey') return network.passkeys && address ? passkeySigner({ address, ...rest }) : null
     return OPTIONS[id] && address ? walletSigner(id, address) : null
   } catch { return null }
 }

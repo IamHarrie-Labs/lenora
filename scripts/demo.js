@@ -37,7 +37,7 @@ async function openLoan({ shares, principal }, term) {
   return loan.value
 }
 
-const statusOf = async (loan) => STATUS[(await getLoan(borrowerId, loan)).status]
+const statusOf = async (loan) => STATUS[(await getLoan(loan)).status]
 
 console.log('\n1. A loan that is repaid')
 const q = quote({ ...LOAN, ...TERMS })
