@@ -13,7 +13,7 @@ Lenora is a lending contract for tokenized funds on Stellar. Your shares lock in
 
 Built for Stellar Hacks: Full Orbit. It runs on **Stellar testnet** with a test fund and a test dollar. No real issuer is involved, and it has not been audited.
 
-## See it work
+## How to run
 
 You need Node 22 or newer. No wallet, keys, `.env` file or Rust.
 
