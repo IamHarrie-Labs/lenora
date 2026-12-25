@@ -2,6 +2,8 @@
 
 **Lenora in one line:** borrow against a tokenized fund that stays in your own wallet, backed by a buyer who has already locked the cash.
 
+**[Watch the demo video](https://youtu.be/Ju6b9g14mak)**. It takes under two minutes and shows a real loan on testnet from start to finish.
+
 ## Check it in about four minutes
 
 ```sh

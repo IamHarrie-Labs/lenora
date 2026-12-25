@@ -9,6 +9,10 @@
 
 Lenora is a lending contract for tokenized funds on Stellar. Your shares lock in your own wallet and the dollars arrive in the same transaction. Repay and they unlock. Miss the deadline and they go to a buyer the fund's issuer approved, who has already locked the cash.
 
+[![Watch the Lenora demo video](docs/demo-video.jpg)](https://youtu.be/Ju6b9g14mak)
+
+**[Watch the demo video](https://youtu.be/Ju6b9g14mak)** (1 minute 51 seconds)
+
 **Try it: [uselenora.vercel.app](https://uselenora.vercel.app)**. Connect a Stellar wallet on testnet, or use the built-in demo wallet with free test money.
 
 Built for Stellar Hacks: Full Orbit. It runs on **Stellar testnet** with a test fund and a test dollar. No real issuer is involved, and it has not been audited.
