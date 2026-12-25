@@ -3,13 +3,14 @@ import './style.css'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Home from './Home.jsx'
+import { Docs } from './Docs.jsx'
 import { Menu } from './Menu.jsx'
 import { Missing, Proof, Safety } from './Pages.jsx'
 import { Mark } from './ui.jsx'
 
 const App = lazy(() => import('./App.jsx'))
 
-const PAGES = { '/': [Home, 'Lenora: borrow without letting go'], '/proof': [Proof, 'Proof · Lenora'], '/safety': [Safety, 'Safety · Lenora'], '/risks': [Safety, 'Safety · Lenora'] }
+const PAGES = { '/': [Home, 'Lenora: borrow without letting go'], '/proof': [Proof, 'Proof · Lenora'], '/docs': [Docs, 'Docs · Lenora'], '/safety': [Safety, 'Safety · Lenora'], '/risks': [Safety, 'Safety · Lenora'] }
 const APP = { '/app': 'Portfolio', '/app/lend': 'Lend', '/app/back': 'Buy', '/app/activity': 'Activity' }
 const here = () => location.pathname.replace(/\/+$/, '') || '/'
 
@@ -18,13 +19,13 @@ function Site({ path, children }) {
     <>
       <header className="top">
         <a href="/" aria-label="Lenora home"><Mark /></a>
-        <Menu label="Main" path={path === '/risks' ? '/safety' : path} items={[['/', 'Home', 'home'], ['/proof', 'Proof', 'proof'], ['/safety', 'Safety', 'shield']]} />
+        <Menu label="Main" path={path} items={[['/', 'Home', 'home'], ['/proof', 'Proof', 'proof'], ['/docs', 'Docs', 'docs']]} />
         <a className="button" href="/app">Open app</a>
       </header>
       {children}
       <footer>
         <Mark dark height={40} />
-        <nav aria-label="Footer"><a href="/app">Portfolio</a><a href="/app/lend">Lend</a><a href="/app/back">Buy</a><a href="/proof">Proof</a><a href="/safety">Safety</a></nav>
+        <nav aria-label="Footer"><a href="/proof">Proof</a><a href="/safety">Safety</a><a href="/docs">Docs</a><a href="/app">Open app</a></nav>
         <p>Borrow without letting go.</p>
       </footer>
     </>

@@ -1,18 +1,9 @@
 import { useState } from 'react'
-import { contractUrl } from './chain.js'
-import { ids } from './lenora.js'
+import { Contracts } from './Docs.jsx'
 import { isTest } from './network.js'
 import recorded from './recorded.json'
 import { explain } from './terms.js'
 import { day, TxLink, units, usd } from './ui.jsx'
-
-const CONTRACTS = [
-  ['lenora', 'Lenora', 'Offers, bids and loans'],
-  ['fund', 'Fund', 'A regulated fund token with share locking'],
-  ['rules', 'Issuer rules', 'Who may hold the fund'],
-  ['dollar', isTest ? 'Dollar' : 'USDC', 'What loans are paid in'],
-  ['ordinary', 'Ordinary loan', 'Only for the comparison'],
-]
 
 function Compare() {
   const [result, setResult] = useState(recorded), [step, setStep] = useState(null), [error, setError] = useState(null)
@@ -28,15 +19,15 @@ function Compare() {
   )
   return (
     <section className="versus light">
-      <h2>The same missed loan, twice</h2>
-      <p>{result.mine ? 'This is your own run. Every link is a transaction you just made.' : `Recorded on Stellar testnet, ${day(result.at)}.`}</p>
+      <h2>What reached each lender</h2>
+      <p>{result.mine ? 'These are the loans you just ran, and every link is a transaction you made.' : `We recorded these on Stellar testnet on ${day(result.at)}.`}</p>
       <div className="duel">
-        {col('An ordinary loan', ordinary.paid, [[`${units(ordinary.left)} shares left the borrower’s wallet`, ordinary.openHash], ['The lender tried to collect them. The fund refused', ordinary.closeHash], ['The shares are stuck in the contract']])}
-        {col('Lenora', lenora.paid, [[`${units(lenora.kept)} shares locked in the borrower’s wallet`, lenora.openHash], [`The approved buyer got all ${units(lenora.delivered)}`, lenora.closeHash], ['The lender was paid from the buyer’s cash', lenora.paidHash]])}
+        {col('An ordinary loan', ordinary.paid, [[`${units(ordinary.left)} shares left the borrower’s wallet and went into the loan contract`, ordinary.openHash], ['The borrower didn’t repay, and the fund refused to give the lender the shares', ordinary.closeHash], ['The shares are still in the contract, where the lender can’t use them']])}
+        {col('Lenora', lenora.paid, [[`${units(lenora.kept)} shares locked inside the borrower’s own wallet`, lenora.openHash], [`The borrower didn’t repay, and all ${units(lenora.delivered)} went to the approved buyer`, lenora.closeHash], ['The lender was paid from the cash the buyer had set aside', lenora.paidHash]])}
       </div>
-      {isTest && <p className="run"><button type="button" className="button" onClick={go} disabled={Boolean(step)}>{step ? 'Running' : 'Run both loans yourself'}</button><span role="status">{step ?? 'Takes about three minutes. No wallet needed.'}</span></p>}
+      {isTest && <p className="run"><button type="button" className="button" onClick={go} disabled={Boolean(step)}>{step ? 'Running' : 'Run both loans yourself'}</button><span role="status">{step ?? 'It takes about three minutes, and you don’t need a wallet.'}</span></p>}
       {error && <p className="note bad" role="alert">{error}</p>}
-      <p className="small">The ordinary loan is a standard collateral contract we wrote for this comparison.</p>
+      <p className="small">We wrote both the ordinary loan contract and the fund for this comparison. The result shows how the approval rule behaves. A lender the issuer had already approved could have taken the shares.</p>
     </section>
   )
 }
@@ -44,47 +35,44 @@ function Compare() {
 export function Proof() {
   return (
     <main className="page" id="main">
-      <h1>See for yourself.</h1>
-      <p className="lead">Two real loans, both missed. Follow every step on Stellar’s public ledger, or run them again.</p>
+      <h1>We let two loans go unpaid.</h1>
+      <p className="lead">A lender’s real worry is the borrower who never comes back. We opened the same loan in two ways, repaid neither, and recorded what each lender received. Every step is on Stellar’s public ledger, so you can check it yourself.</p>
       <Compare />
-      <section className="contracts"><h2>Contracts</h2>
-        <ul>{CONTRACTS.filter(([k]) => ids[k]).map(([k, name, what]) => <li key={k}><div><b>{name}</b><span>{what}</span></div><a href={contractUrl(ids[k])} target="_blank" rel="noreferrer"><code>{ids[k].slice(0, 8)}…{ids[k].slice(-8)}</code></a></li>)}</ul>
-      </section>
+      <h2>The contracts behind it</h2>
+      <Contracts />
     </main>
   )
 }
 
 const PROTECTS = [
-  ['Your shares stay with you', 'They lock in your own wallet. The fund’s token records exactly what you signed for, so nothing else can be touched.'],
-  ['The cash is there first', 'A loan opens only when a buyer has already locked enough to repay it in full.'],
-  ['No surprise liquidations', 'Only the deadline decides. There is no price feed, so a bad hour in the market can’t sell your fund.'],
-  ['Nobody can block you', 'Repaying always works. Not the lender, the buyer or Lenora can refuse it.'],
-  ['No admin keys', 'The loan contract has no owner. Nobody can pause it, change your terms or reach your money.'],
+  ['Your shares stay in your wallet during the loan', 'When you borrow, the shares lock where they are. The fund’s own token records the exact number you signed for, so the rest of your shares can’t be touched.'],
+  ['The repayment is set aside first', 'A loan opens only after a buyer has locked enough cash to repay it in full. If that cash isn’t there, the loan can’t start.'],
+  ['A falling market can’t force a sale', 'Many lending apps sell your collateral when its price drops. Lenora never looks at prices. The deadline you agreed to is the only thing that matters.'],
+  ['A payment made on time is always accepted', 'The lender and the buyer collect their money afterwards. This means neither of them can hold up your repayment, and Lenora can’t either.'],
+  ['The terms can’t change', 'The loan contract has no owner. Nobody can pause it or rewrite it, and that includes us.'],
 ]
 const RULES = [
-  ['The deadline is final', 'After it passes, the loan can’t be repaid and anyone can close it.'],
-  ['A buyer’s price is a promise', 'If the borrower doesn’t repay, the buyer pays it, whatever the fund is worth that day.'],
-  ['Buyers are approved', 'Only holders the fund’s issuer accepts can receive shares. If a buyer loses approval, the lender is still paid and the shares wait.'],
-  ['The issuer keeps its legal powers', 'It can freeze a wallet or remove shares. If pledged shares are removed, the lender carries that loss.'],
+  ['The deadline is exact', 'A late payment is refused, even if it is late by a second. After that, anyone can close the loan and the buyer receives the shares.'],
+  ['A buyer’s price is a promise', 'If a borrower doesn’t repay, the buyer pays the agreed price, whatever the fund is worth that day. Buyers should choose a price they can live with.'],
+  ['A buyer must be approved', 'If a buyer loses the issuer’s approval during a loan, the lender is still paid on time. The shares wait until they can be delivered.'],
+  ['The issuer keeps its legal powers', 'It can freeze a wallet or remove shares from it. If shares behind a loan are removed and the borrower doesn’t repay, the lender carries that part of the loss.'],
 ]
-const ISSUER = ['Lock only the shares a holder signed over', 'Deliver them only to a buyer you approved', 'Never create shares, or touch any that weren’t pledged', 'Be withdrawn whenever you like, and open loans can still be repaid']
 const List = ({ items }) => <dl className="risks">{items.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
 
 export function Safety() {
   return (
     <main className="page" id="main">
-      <h1>Protected by design.</h1>
-      <p className="lead">The rules are in the contract, and they’re the same for everyone.</p>
+      <h1>How you’re protected.</h1>
+      <p className="lead">Lending goes wrong when someone can change the rules halfway through. Lenora’s rules are written into a contract that nobody owns, so the terms you sign are the terms you keep.</p>
       <List items={PROTECTS} />
-      <h2>The rules of a loan</h2>
+      <h2>What to know before you sign</h2>
+      <p className="lead">These rules are strict because everyone in a loan depends on them.</p>
       <List items={RULES} />
-      <h2>For fund issuers</h2>
-      <p className="lead">Lenora needs one narrow role on your fund’s token, called <code>lien</code>. It can:</p>
-      <ul className="plain">{ISSUER.map((t) => <li key={t}>{t}</li>)}</ul>
+      <p className="more"><a href="/docs#issuers">If you run a fund, read what Lenora asks of you</a></p>
     </main>
   )
 }
 
 export function Missing() {
-  return <main className="page narrow" id="main"><h1>There’s nothing here.</h1><p className="lead">The page may have moved.</p><a className="button" href="/">Go to the home page</a></main>
+  return <main className="page narrow" id="main"><h1>We can’t find that page.</h1><p className="lead">It may have moved, or the link may be wrong.</p><a className="button" href="/">Go to the home page</a></main>
 }

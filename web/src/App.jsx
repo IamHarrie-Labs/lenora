@@ -86,7 +86,7 @@ function Bar({ path, account, onLeave }) {
       <a href="/" aria-label="Lenora home"><Mark height={30} /></a>
       <Menu label="App" path={path} items={TABS} />
       <div className="who" ref={menu}>
-        <span className="net">{network.label}</span>
+        <span className="net">{network.label}</span><a className="help" href="/docs" target="_blank">Help</a>
         <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>{short(account.me)}</button>
         {open && (
           <div className="menu">

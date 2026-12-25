@@ -21,9 +21,9 @@ function useSeen(ref, margin = '-25%') {
 // ---- The film: one shell tells the whole story ----
 
 const SCENES = [
-  ['Borrow, and it closes.', 'Your shares lock in your own wallet and the dollars arrive. One signature does both.'],
-  ['Repay, and it opens.', 'Everything unlocks the moment you repay. Nobody can stand in the way.'],
-  ['Don’t, and it moves on.', 'A buyer takes the shares at the price you agreed on day one. The lender is paid, and what’s left is yours.'],
+  ['Your shares lock where they are.', 'Suppose you need cash for a month. You sign once, the shares lock inside your own wallet, and the dollars arrive in the same moment.'],
+  ['Repay, and they unlock.', 'You pay back the loan and its fixed interest before the deadline. Nobody can refuse your payment, and your shares are free to use again.'],
+  ['If you can’t repay, the price is already set.', 'Before your loan began, a buyer promised to pay a fixed price for the shares. That money repays the lender first, and whatever is left comes to you.'],
 ]
 const WIDE = [{ sx: 0.2, sy: 0.02, dist: 1.02 }, { sx: 0.2, sy: 0.07, dist: 1.08 }, { sx: 0.12, sy: 0.05, dist: 1.22 }]
 const TALL = [{ sx: 0, sy: 0.12, dist: 0.86 }, { sx: 0, sy: 0.17, dist: 0.9 }, { sx: -0.12, sy: 0.15, dist: 1.12 }]
@@ -62,7 +62,7 @@ function Film() {
       <div className="reel"><Stage poseAt={poseAt} /></div>
       <div className="scene hero">
         <h1>Borrow without letting go.</h1>
-        <p>Get dollars against your fund while the shares stay in your wallet.</p>
+        <p>Lenora lets you borrow dollars against shares you own in a tokenized fund. The shares stay in your wallet during the loan.</p>
         <p className="actions"><a className="button" href="/app">Open the app</a><a className="button plain" href="/proof">See the proof</a></p>
         <Strip />
       </div>
@@ -112,11 +112,13 @@ function Versus() {
   const { ordinary, lenora } = recorded
   return (
     <section className="versus" id="compare" ref={ref}>
-      <h2>A borrower disappears.<br />What does the lender get?</h2>
+      <h2>What happens to the lender when a loan goes wrong?</h2>
+      <p>A fund’s issuer decides who may hold its shares. When a borrower disappears, the lender often can’t take the shares, because the issuer never approved them. We opened the same $250 loan in two ways and repaid neither.</p>
       <div className="duel">
-        <article><h3>Ordinary loan</h3><p className="huge">$0</p><p>The fund won’t release shares to a lender it hasn’t approved. <TxLink test hash={ordinary.closeHash}>See it refuse</TxLink></p></article>
-        <article><h3>Lenora</h3><p className="huge"><Count to={Number(lenora.paid) / 1e7} run={ever} /></p><p>All of it, with interest, on a $250 loan. <TxLink test hash={lenora.paidHash}>See it pay</TxLink></p></article>
+        <article><h3>Ordinary loan</h3><p className="huge">$0</p><p>The fund refused to hand its shares to a lender it hadn’t approved, so the lender got nothing. <TxLink test hash={ordinary.closeHash}>See the refusal</TxLink></p></article>
+        <article><h3>Lenora</h3><p className="huge"><Count to={Number(lenora.paid) / 1e7} run={ever} /></p><p>An approved buyer had already set the cash aside, so the lender got the full $250 back with interest. <TxLink test hash={lenora.paidHash}>See the payment</TxLink></p></article>
       </div>
+      <p className="more"><a href="/proof">Follow both loans step by step</a></p>
     </section>
   )
 }
@@ -124,11 +126,11 @@ function Versus() {
 // ---- The loan slip ----
 
 const SLIPS = [
-  { who: 'Borrow', href: '/app', line: 'Cash today, without selling.', cta: 'Borrow',
+  { who: 'Borrow', href: '/app', line: 'You get cash now and you keep the fund.', cta: 'Borrow',
     rows: [['Shares you lock', '600'], ['You borrow', '$550.00'], ['Buyer’s fee', '$2.94']], key: ['You receive', '$547.06'], after: ['You repay', '$555.50'] },
-  { who: 'Lend', href: '/app/lend', line: 'Fixed interest, backed by cash that’s already locked.', cta: 'Lend',
+  { who: 'Lend', href: '/app/lend', line: 'You earn fixed interest, and the cash to repay you is already set aside.', cta: 'Lend',
     rows: [['You lend', '$550.00'], ['Interest', '1%'], ['Cash behind you', '$588.00']], key: ['You get back', '$555.50'], after: ['You earn', '$5.50'] },
-  { who: 'Buy', href: '/app/back', line: 'Name your price. Get paid for the promise.', cta: 'Buy',
+  { who: 'Buy', href: '/app/back', line: 'You promise a price for the shares, and you’re paid for making it.', cta: 'Buy',
     rows: [['Cash you lock', '$588.00'], ['Your price', '$0.98 a share'], ['Shares covered', '600']], key: ['Your fee', '$2.94'], after: ['If they repay', 'Your cash is freed'] },
 ]
 const HOLD = 5200
@@ -146,7 +148,7 @@ function Slips() {
   return (
     <section className="slips" id="who" ref={ref} onPointerLeave={() => setHeld(false)}>
       <div>
-        <h2>One loan.<br />Everyone knows their number.</h2>
+        <h2>Everyone knows their number before they sign.</h2>
         <ul onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHeld(true) }}>
           {SLIPS.map((s, i) => (
             <li key={s.who} className={i === at ? 'on' : ''} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setAt(i) }}>
@@ -168,10 +170,40 @@ function Slips() {
                 <svg viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M168 13C120-2 42 2 15 26-8 50 40 76 104 75c62-1 96-24 86-46C180 9 118 3 66 11" /></svg></dd></div>
               <div><dt>{slip.after[0]}</dt><dd>{slip.after[1]}</dd></div>
             </dl>
-            <p>Example: 30 days at 1%</p>
+            <p>Example of a 30-day loan at 1%</p>
           </article>
         )}</div>
       </div>
+    </section>
+  )
+}
+
+// ---- Safety, lit as you read ----
+
+const TRUST = 'The money that repays your lender is set aside before the loan opens. Lenora never looks at market prices, so a bad day can’t force a sale of your fund. A payment made on time can’t be refused, and nobody holds a key that could change your terms.'.split(' ')
+
+function Trust() {
+  const text = useRef(null)
+  useEffect(() => {
+    const words = [...text.current.children]
+    let frame = 0
+    const light = () => {
+      frame = 0
+      const box = text.current.getBoundingClientRect()
+      const lit = calm() ? words.length : clamp((innerHeight * 0.86 - box.top) / (box.height + innerHeight * 0.3), 0, 1) * words.length
+      words.forEach((w, i) => w.classList.toggle('lit', i < lit))
+    }
+    const ask = () => { frame ||= requestAnimationFrame(light) }
+    light()
+    addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask)
+    return () => { cancelAnimationFrame(frame); removeEventListener('scroll', ask); removeEventListener('resize', ask) }
+  }, [])
+  return (
+    <section className="trust">
+      <h2>Why you can rely on it</h2>
+      <p className="sr">{TRUST.join(' ')}</p>
+      <p ref={text} aria-hidden="true">{TRUST.map((w, i) => <span key={i}>{w} </span>)}</p>
+      <a className="button plain" href="/safety">Read how you’re protected</a>
     </section>
   )
 }
@@ -182,9 +214,10 @@ export default function Home() {
       <Film />
       <Versus />
       <Slips />
+      <Trust />
       <section className="finish">
-        <h2>Keep the fund.<br />Take the cash.</h2>
-        <a className="button light" href="/app">Open the app</a>
+        <h2>Your fund can stay where it is.</h2>
+        <p className="actions"><a className="button light" href="/app">Open the app</a><a className="button ghost" href="/docs">Read the docs</a></p>
       </section>
     </>
   )

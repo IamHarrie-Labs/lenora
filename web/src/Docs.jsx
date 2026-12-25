@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from 'react'
+import { contractUrl } from './chain.js'
+import { ids } from './lenora.js'
+import { isTest, networkName } from './network.js'
+
+const Steps = ({ items }) => <ol className="steps">{items.map(([t, d]) => <li key={t}><b>{t}</b><p>{d}</p></li>)}</ol>
+const Table = ({ head, rows }) => <div className="table"><table>{head && <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>}<tbody>{rows.map(([a, ...rest]) => <tr key={a}><th scope="row">{a}</th>{rest.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody></table></div>
+const Fn = ({ children }) => <code>{children}</code>
+
+export const CONTRACTS = [
+  ['lenora', 'Lenora', 'Holds the offers, bids and loans'],
+  ['fund', 'Fund', 'A regulated fund token that can lock shares'],
+  ['rules', 'Issuer rules', 'Records who may hold the fund'],
+  ['dollar', isTest ? 'Dollar' : 'USDC', 'The money loans are paid in'],
+  ['ordinary', 'Ordinary loan', 'Used only for the comparison'],
+]
+export const Contracts = () => <ul className="contracts">{CONTRACTS.filter(([k]) => ids[k]).map(([k, name, what]) => <li key={k}><div><b>{name}</b><span>{what}</span></div><a href={contractUrl(ids[k])} target="_blank" rel="noreferrer"><code>{ids[k].slice(0, 8)}…{ids[k].slice(-8)}</code></a></li>)}</ul>
+
+const SECTIONS = [
+  ['what', 'What Lenora is', () => <>
+    <p>Suppose you own shares in a fund and you need cash for a month. You could sell the shares, but then you lose the fund and have to buy back in later. Lenora lets you borrow dollars against the shares and keep them.</p>
+    <p>It works with <b>tokenized funds</b>. A tokenized fund is an ordinary fund whose shares are recorded on a public ledger, so you hold them in a digital wallet. The company behind the fund is called the issuer, and it approves every person who may hold a share.</p>
+    <p>That approval is what makes lending difficult. If a borrower disappears, the lender usually can’t take the shares, because the issuer never approved the lender. Lenora adds a third person to solve this. An approved buyer agrees on a price before the loan starts and sets the cash aside, so the lender can be repaid in dollars.</p>
+  </>],
+  ['borrow', 'How to borrow', () => <>
+    <p>You need a Stellar wallet that already holds shares in the fund. {isTest && 'If you only want to look around, the demo wallet gives you shares and dollars to practice with.'}</p>
+    <Steps items={[
+      ['Choose how many shares to lock', 'They stay in your wallet. Locking means you can’t sell or send them until the loan is over. Your other shares are free to use.'],
+      ['Choose how much to borrow', 'The app shows the most you can take, which depends on the price the buyer has promised for your shares.'],
+      ['Pick a length and a buyer', 'Each length has its own fixed interest. Each buyer has a price and a small fee.'],
+      ['Read the slip, then sign once', 'It shows what you receive, what you repay and what you would still get if you didn’t repay. The shares lock and the dollars arrive in the same transaction.'],
+      ['Repay before the deadline', 'Open Portfolio and choose Repay. Your shares unlock when the payment goes through.'],
+    ]} />
+  </>],
+  ['lend', 'How to lend', () => <>
+    <p>You can lend without the issuer’s approval, because you never receive the fund’s shares. You are always paid in dollars.</p>
+    <Steps items={[
+      ['Post an offer', 'Choose the amount, the interest for the whole loan and the length. Your dollars move into the contract, where borrowers can use them.'],
+      ['Wait for a borrower', 'Several people can borrow from one offer. You can take back whatever hasn’t been borrowed at any time.'],
+      ['Collect your money', 'After a loan ends, the dollars you lent and your interest wait for you in Portfolio until you collect them.'],
+    ]} />
+    <p>There is one risk you should understand. The issuer has the legal power to remove shares from a wallet. If it removes shares that back your loan and the borrower doesn’t repay, the buyer pays only for the shares that are left, and you could lose part of your money.</p>
+  </>],
+  ['buy', 'How to be a buyer', () => <>
+    <p>A buyer earns a fee for making a promise. You say what you would pay for the shares, you set that cash aside, and you are paid when a borrower uses your promise. You need the issuer’s approval, since you may end up owning the shares.</p>
+    <Steps items={[
+      ['Post a bid', 'Choose how much cash to set aside, your price for each share and your fee.'],
+      ['Earn the fee when a loan opens', 'It is yours however the loan ends.'],
+      ['Get your cash back or receive the shares', 'If the borrower repays, your cash is released. If they don’t, you receive the shares at the price you named.'],
+    ]} />
+    <p>Choose a price you would be happy to pay on a bad day. If the fund’s value falls below it, borrowers have less reason to repay, and you would be buying the shares for more than they are worth.</p>
+  </>],
+  ['deadline', 'What happens at the deadline', () => <>
+    <p>Imagine that Ada locks 600 shares and borrows $550 for 30 days at 1% interest. A buyer has promised $0.98 for each share, so $588.00 is set aside before the loan opens.</p>
+    <Table head={['', 'If Ada repays', 'If Ada doesn’t']} rows={[
+      ['Ada', 'Pays $555.50 and her 600 shares unlock', 'Gives up the shares and receives $32.50'],
+      ['The lender', 'Receives $555.50', 'Receives $555.50'],
+      ['The buyer', 'Gets the $588.00 back', 'Pays $588.00 and receives 600 shares'],
+    ]} />
+    <p>Ada received $547.06 at the start, which is $550 less the buyer’s fee of $2.94. The lender’s result is the same in both columns, and that is the purpose of the design.</p>
+    <p>The deadline is exact. A payment that arrives one second late is refused, so please leave yourself some time. Once it has passed, anyone can close the loan.</p>
+  </>],
+  ['fees', 'Fees and interest', () => <>
+    <p>Lenora doesn’t take a cut. These are the only costs.</p>
+    <Table rows={[
+      ['Interest', 'Set by the lender and paid by the borrower. It covers the whole loan, so repaying early costs the same.'],
+      ['Buyer’s fee', 'Set by the buyer and taken once from the money the borrower receives.'],
+      ['Network fee', 'Paid to Stellar for each transaction. It is usually a small fraction of a cent.'],
+    ]} />
+    <p>The interest and the buyer’s fee are fixed when the loan opens. Neither can change afterwards.</p>
+  </>],
+  ['issuers', 'For fund issuers', () => <>
+    <p>Lenora needs your permission before anyone can borrow against your fund. We kept that permission small. It is one role on your token, called <Fn>lien</Fn>, and it can do three things.</p>
+    <Steps items={[
+      ['Lock shares', 'Only the exact number that the holder signed for.'],
+      ['Unlock them', 'Only shares that were locked through this role.'],
+      ['Deliver them', 'Only to a buyer you have approved, and only when a loan ends unpaid.'],
+    ]} />
+    <p>Your token keeps its own record of what each holder signed. A fault in the loan contract would still leave every other share out of reach. The role can’t create shares or freeze a wallet, and you keep all of your own powers.</p>
+    <p>You can withdraw the role whenever you like. Open loans can still be repaid, and any locked shares wait until you unlock them or restore the role.</p>
+  </>],
+  ['developers', 'For developers', () => <>
+    <p>Lenora is a set of smart contracts on Stellar. The website talks to them directly and has no server of its own, so anything the app does, your code can do too.</p>
+    <Contracts />
+    <h3>Read the loan contract</h3>
+    <p>This prints the fund and the dollar that the contract works with. It needs the <a href="https://developers.stellar.org/docs/tools/cli" target="_blank" rel="noreferrer">Stellar CLI</a> and any funded key.</p>
+    <pre tabIndex="0"><code>{`stellar contract invoke \\
+  --id ${ids.lenora} \\
+  --network ${networkName} --source YOUR_KEY --send=no \\
+  -- config`}</code></pre>
+    <h3>Functions</h3>
+    <Table head={['Function', 'Who signs', 'What it does']} rows={[
+      ['post_offer', 'Lender', 'Sets dollars aside to lend'],
+      ['cancel_offer', 'Lender', 'Takes back what hasn’t been borrowed'],
+      ['post_bid', 'Buyer', 'Sets cash aside at a fixed price for each share'],
+      ['cancel_bid', 'Buyer', 'Takes back what isn’t backing a loan'],
+      ['borrow', 'Borrower', 'Locks shares and pays out the loan'],
+      ['repay', 'Borrower', 'Pays the loan and unlocks the shares'],
+      ['settle', 'Anyone', 'Closes a loan after its deadline'],
+      ['withdraw', 'The person owed', 'Collects money that is waiting'],
+      ['unlock, deliver', 'Anyone', 'Finish a step the issuer’s rules had delayed'],
+    ]} />
+    <p>If the issuer has removed shares in the meantime, <Fn>deliver</Fn> also needs the buyer’s signature. You can look up a record with <Fn>offer</Fn>, <Fn>bid</Fn> or <Fn>loan</Fn>, and <Fn>credit</Fn> shows what a wallet is owed.</p>
+  </>],
+  ['questions', 'Common questions', () => <div className="faq">{[
+    ['Can I repay early?', 'Yes, at any time before the deadline. The interest is for the whole loan, so the amount stays the same.'],
+    ['What if the fund’s price falls while I’m borrowing?', 'Your loan doesn’t change. Lenora never looks at market prices, so a fall can’t trigger a sale. Only the deadline matters.'],
+    ['What if the price rises?', 'Your shares are still yours, so repay and you keep the whole gain. If you miss the deadline, the buyer receives them at the price you agreed on.'],
+    ['Can Lenora move my shares or change my loan?', 'No. The loan contract has no owner and no way to change it. It can only do what you signed for.'],
+    ['Can the issuer still freeze my wallet?', 'Yes. An issuer keeps the powers the law gives it, and Lenora can’t override them.'],
+    ['Where is my interest after a loan is repaid?', 'It waits in Portfolio until you collect it. We built it this way so that nobody can block a repayment by refusing to receive money.'],
+    ['Which wallets work?', `Freighter, xBull and Albedo${isTest ? '. There is also a demo wallet if you have none of these.' : ', as well as LOBSTR.'}`],
+  ].map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>],
+]
+
+export function Docs() {
+  const [at, setAt] = useState('what'), side = useRef(null)
+  useEffect(() => {
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
+    const heads = SECTIONS.map(([id]) => document.getElementById(id))
+    const read = () => {
+      const end = innerHeight + scrollY >= document.body.scrollHeight - 4
+      setAt((end ? heads.at(-1) : heads.findLast((h) => h.getBoundingClientRect().top < 190) ?? heads[0]).id)
+    }
+    read()
+    addEventListener('scroll', read, { passive: true })
+    return () => removeEventListener('scroll', read)
+  }, [])
+  useEffect(() => {
+    // Keep the current link in view when the list is a sideways strip.
+    const on = side.current.querySelector('[aria-current]')
+    side.current.scrollTo({ left: on.offsetLeft - side.current.clientWidth / 2 + on.offsetWidth / 2 })
+  }, [at])
+  return (
+    <main className="docs" id="main">
+      <nav aria-label="On this page" ref={side}>{SECTIONS.map(([id, name]) => <a key={id} href={`#${id}`} aria-current={at === id ? 'true' : undefined}>{name}</a>)}</nav>
+      <div>
+        <header><h1>How Lenora works.</h1><p className="lead">Start at the top if you’re new. Each part is short, and you can go straight to the one you need.</p></header>
+        {SECTIONS.map(([id, name, Body]) => <section key={id} id={id}><h2>{name}</h2><Body /></section>)}
+      </div>
+    </main>
+  )
+}
