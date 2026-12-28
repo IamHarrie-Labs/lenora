@@ -95,8 +95,8 @@ function Film() {
       <div className="scene hero">
         <h1>Borrow without letting go.</h1>
         <p>
-          Lenora lets you borrow dollars against shares you own in a tokenized fund. The shares stay in your
-          wallet during the loan.
+          Lenora lets you borrow dollars against shares you own in a tokenized fund. They lock in your own
+          wallet, or in a safe that belongs to you alone.
         </p>
         <p className="actions">
           <a className="button" href="/app">

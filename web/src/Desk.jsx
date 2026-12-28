@@ -1,5 +1,7 @@
 // The lender's and buyer's screens, and everyone's history.
 import { useState } from 'react'
+import { addAsset } from './chain.js'
+import { fundOf } from './funds.js'
 import { cancelBid, cancelOffer, ONE, postBid, postOffer, regainApproval } from './lenora.js'
 import { idKey } from './market.js'
 import { isTest } from './network.js'
@@ -59,7 +61,7 @@ function Standing({ title, rows, empty, head }) {
 }
 
 export function Lend({ account }) {
-  const { market, me, wallet, run, signer, busy } = account
+  const { market, me, wallet, run, signer, busy, fund } = account
   const [typed, setCash] = useState(null),
     cashText = typed ?? (wallet.cash > 0n ? plain(part(wallet.cash, 2n)) : '')
   const [rateText, setRate] = useState('0.5'),
@@ -89,7 +91,7 @@ export function Lend({ account }) {
   const submit = async (e) => {
     e.preventDefault()
     const done = await run('Posting your offer', `${usd(cash)} is ready for borrowers.`, () =>
-      postOffer(signer, { cash, interestBps: bps, term: length }),
+      postOffer(signer, { cash, interestBps: bps, term: length, fund }),
     )
     if (done) setCash('')
   }
@@ -145,7 +147,7 @@ export function Lend({ account }) {
       </form>
       {funded.length > 0 && yours}
       <Standing
-        title="Offers in the market"
+        title={fund.safes ? `Offers against ${fund.title}` : 'Offers in the market'}
         head={['Available', 'Interest', 'Length', 'Lender', '']}
         empty={<Empty title="No offers yet">Be the first to lend.</Empty>}
         rows={offers.map((o) => (
@@ -187,10 +189,10 @@ export function Lend({ account }) {
 }
 
 export function Back({ account }) {
-  const { market, me, wallet, run, signer, busy } = account
+  const { market, me, wallet, run, signer, busy, fund } = account
   const [typed, setCash] = useState(null),
     cashText = typed ?? (wallet.cash > 0n ? plain(part(wallet.cash, 2n)) : '')
-  const [priceText, setPrice] = useState('0.97'),
+  const [priceText, setPrice] = useState(fund.price),
     [feeText, setFee] = useState('0.4')
   const cash = parse(cashText),
     price = parse(priceText),
@@ -218,7 +220,7 @@ export function Back({ account }) {
   const submit = async (e) => {
     e.preventDefault()
     const done = await run('Locking your cash', `${usd(cash)} is standing by.`, () =>
-      postBid(signer, { cash, price, feeBps: fee }),
+      postBid(signer, { cash, price, feeBps: fee, fund }),
     )
     if (done) setCash('')
   }
@@ -235,8 +237,28 @@ export function Back({ account }) {
         <h2>New bid</h2>
         {!wallet.approved && !account.settingUp && (
           <div className="callout">
-            <p>Only holders the fund’s issuer approved can buy its shares. This wallet isn’t approved.</p>
-            {isTest && (
+            <p>
+              {wallet.needsAsset
+                ? `You may receive ${fund.title} if a loan ends unpaid, so this wallet has to be able to hold it.`
+                : fund.safes
+                  ? `The issuer of ${fund.title} doesn’t let this wallet receive it.`
+                  : 'Only holders the fund’s issuer approved can buy its shares. This wallet isn’t approved.'}
+            </p>
+            {wallet.needsAsset && (
+              <button
+                type="button"
+                className="button plain"
+                disabled={Boolean(busy)}
+                onClick={() =>
+                  run(`Adding ${fund.title}`, `This wallet can hold ${fund.title} now.`, () =>
+                    addAsset(signer, fund),
+                  )
+                }
+              >
+                Add {fund.title}
+              </button>
+            )}
+            {isTest && !fund.safes && (
               <button
                 type="button"
                 className="button plain"
@@ -263,14 +285,14 @@ export function Back({ account }) {
         />
         <Field
           id="bid-price"
-          label="Price you’ll pay per share"
+          label={fund.safes ? `Price you’ll pay per ${fund.unit}` : 'Price you’ll pay per share'}
           unit="USD"
           value={priceText}
           onChange={setPrice}
           error={priceError}
           hint={
             cash > 0n && price > 0n
-              ? `Buys up to ${units((cash * ONE) / price)} shares`
+              ? `Buys up to ${units((cash * ONE) / price)} ${fund.unit}`
               : 'Fixed for every loan you back'
           }
         />
@@ -294,7 +316,7 @@ export function Back({ account }) {
       </form>
       {backed.length > 0 && yours}
       <Standing
-        title="Buyers in the market"
+        title={fund.safes ? `Buyers of ${fund.title}` : 'Buyers in the market'}
         head={['Cash ready', 'Price', 'Fee', 'Buyer', '']}
         empty={<Empty title="No buyers yet">Borrowing needs at least one.</Empty>}
         rows={bids.map((b) => (
@@ -338,14 +360,14 @@ export function Back({ account }) {
 const SAY = {
   offer_posted: (d) => ['Offer posted', usd(d.cash)],
   bid_posted: (d) => ['Bid posted', `${usd(d.cash)} at ${usd(d.price)} a share`],
-  loan_opened: (d) => ['Loan opened', `${usd(d.principal)} against ${units(d.shares)} shares`],
+  loan_opened: (d, unit) => ['Loan opened', `${usd(d.principal)} against ${units(d.shares)} ${unit}`],
   loan_repaid: (d) => ['Loan repaid', d.unlocked ? 'Shares unlocked' : 'Waiting to unlock'],
   shares_unlocked: () => ['Shares unlocked', ''],
   loan_defaulted: (d) => [
     'Loan closed after the deadline',
     `${usd(d.paid_to_lender)} to the lender, ${usd(d.surplus_to_borrower)} to the borrower`,
   ],
-  shares_delivered: (d) => ['Shares delivered', `${units(d.shares)} to the buyer`],
+  shares_delivered: (d, unit) => ['Shares delivered', `${units(d.shares)} ${unit} to the buyer`],
 }
 
 export function Activity({ account }) {
@@ -380,7 +402,7 @@ export function Activity({ account }) {
               </thead>
               <tbody>
                 {events.map((e, i) => {
-                  const [what, detail] = SAY[e.name]?.(e.data) ?? [e.name, '']
+                  const [what, detail] = SAY[e.name]?.(e.data, fundOf(e.id).unit) ?? [e.name, '']
                   return (
                     <tr key={i}>
                       <td>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { contractUrl } from './chain.js'
+import { funds } from './funds.js'
 import { ids } from './lenora.js'
 import { Copy } from './ui.jsx'
 import { isTest, networkName } from './network.js'
@@ -44,26 +45,32 @@ const Table = ({ head, rows }) => (
 const Fn = ({ children }) => <code>{children}</code>
 
 export const CONTRACTS = [
-  ['lenora', 'Lenora', 'Holds the offers, bids and loans'],
-  ['fund', 'Fund', 'A regulated fund token that can lock shares'],
-  ['rules', 'Issuer rules', 'Records who may hold the fund'],
-  ['dollar', isTest ? 'Dollar' : 'USDC', 'The money loans are paid in'],
-  ['ordinary', 'Ordinary loan', 'Used only for the comparison'],
-]
+  ['Lenora', 'Holds the offers, bids and loans', ids.lenora],
+  ['Fund', 'A regulated fund token that can lock shares', ids.fund],
+  ['Issuer rules', 'Records who may hold the fund', ids.rules],
+  ...funds
+    .filter((f) => f.safes)
+    .flatMap((f) => [
+      [`Lenora for ${f.title}`, `The same loan contract, for ${f.title}`, f.lenora],
+      [`${f.title} safes`, 'Opens a safe for each borrower', f.safes],
+    ]),
+  [isTest ? 'Dollar' : 'USDC', 'The money loans are paid in', ids.dollar],
+  ['Ordinary loan', 'Used only for the comparison', ids.ordinary],
+].filter(([, , id]) => id)
 export const Contracts = () => (
   <ul className="contracts">
-    {CONTRACTS.filter(([k]) => ids[k]).map(([k, name, what]) => (
-      <li key={k}>
+    {CONTRACTS.map(([name, what, id]) => (
+      <li key={id}>
         <div>
           <b>{name}</b>
           <span>{what}</span>
         </div>
-        <a href={contractUrl(ids[k])} target="_blank" rel="noreferrer">
+        <a href={contractUrl(id)} target="_blank" rel="noreferrer">
           <code>
-            {ids[k].slice(0, 8)}…{ids[k].slice(-8)}
+            {id.slice(0, 8)}…{id.slice(-8)}
           </code>
         </a>
-        <Copy text={ids[k]} label={`Copy the ${name} address`} />
+        <Copy text={id} label={`Copy the ${name} address`} />
       </li>
     ))}
   </ul>
@@ -83,14 +90,50 @@ const SECTIONS = [
         <p>
           It works with <b>tokenized funds</b>. A tokenized fund is an ordinary fund whose shares are recorded
           on a public ledger, so you hold them in a digital wallet. The company behind the fund is called the
-          issuer, and it approves every person who may hold a share.
+          issuer. It often approves every person who may hold a share, and it can take shares back.
         </p>
         <p>
-          That approval is what makes lending difficult. If a borrower disappears, the lender usually can’t
-          take the shares, because the issuer never approved the lender. Lenora adds a third person to solve
-          this. An approved buyer agrees on a price before the loan starts and sets the cash aside, so the
-          lender can be repaid in dollars.
+          This is what makes lending difficult. If a borrower disappears, the lender usually can’t take the
+          shares, because the issuer never approved the lender, and the shares may be gone. Lenora adds a
+          third person to solve this. An approved buyer agrees on a price before the loan starts and sets the
+          cash aside, so the lender can be repaid in dollars.
         </p>
+      </>
+    ),
+  ],
+  [
+    'funds',
+    'Where your shares wait',
+    () => (
+      <>
+        <p>
+          When you borrow, the shares you pledge are locked until you repay. Where they wait depends on the
+          fund, and you choose the fund at the top of the app.
+        </p>
+        <Table
+          rows={[
+            [
+              'In your own wallet',
+              'Some funds have a token that can lock part of a balance. The shares stay exactly where they are. The Lenora Fund works this way.',
+            ],
+            [
+              'In a safe of your own',
+              'Ordinary Stellar assets, such as USTRY and USDY, can’t be locked in part. The shares you pledge move into a safe opened for you alone, in the same step as your loan.',
+            ],
+          ]}
+        />
+        <p>
+          A safe has no key. It gives your shares back when you repay, and it gives them to your buyer if the
+          deadline passes. Each borrower has a separate safe, so nothing that happens to another person’s
+          shares can reach yours. You can open yours on the public ledger from Portfolio while a loan is open.
+        </p>
+        <p>Please don’t send anything to a safe yourself. Only a loan can move shares in and out of it.</p>
+        {isTest && (
+          <p>
+            USTRY and USDY in this app are copies that we made for testing. They have the same rules as the
+            real ones and no value, and we have no connection with the companies that issue the originals.
+          </p>
+        )}
       </>
     ),
   ],
@@ -104,7 +147,7 @@ const SECTIONS = [
           items={[
             [
               'Choose how many shares to lock',
-              'They stay in your wallet. Locking means you can’t sell or send them until the loan is over. Your other shares are free to use.',
+              'Locking means you can’t sell or send them until the loan is over. Your other shares are free to use.',
             ],
             [
               'Choose how much to borrow',
@@ -167,8 +210,8 @@ const SECTIONS = [
       <>
         <p>
           A buyer earns a fee for making a promise. You say what you would pay for the shares, you set that
-          cash aside, and you are paid when a borrower uses your promise. You need the issuer’s approval,
-          since you may end up owning the shares.
+          cash aside, and you are paid when a borrower uses your promise. Your wallet has to be able to hold
+          the fund, since you may end up owning the shares. For some funds this needs the issuer’s approval.
         </p>
         <Steps
           items={[
@@ -250,8 +293,13 @@ const SECTIONS = [
     () => (
       <>
         <p>
-          Lenora needs your permission before anyone can borrow against your fund. We kept that permission
-          small. It is one role on your token, called <Fn>lien</Fn>, and it can do three things.
+          If your fund is an ordinary Stellar asset, people can already borrow against it with a safe, and you
+          have nothing to change. You keep every power you have today.
+        </p>
+        <p>
+          If you would like the shares to stay in your holders’ own wallets, your token can give Lenora a
+          permission. We kept it small. It is one role on your token, called <Fn>lien</Fn>, and it can do
+          three things.
         </p>
         <Steps
           items={[
@@ -341,6 +389,10 @@ const SECTIONS = [
           [
             'Can Lenora move my shares or change my loan?',
             'No. The loan contract has no owner and no way to change it. It can only do what you signed for.',
+          ],
+          [
+            'Which funds can I borrow against?',
+            'The app lists them at the top of Portfolio. Lenora can work with any Stellar asset once somebody opens it for that asset and a lender and a buyer take part.',
           ],
           [
             'Can the issuer still freeze my wallet?',

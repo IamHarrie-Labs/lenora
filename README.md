@@ -5,7 +5,7 @@
 
 # Borrow without letting go.
 
-Suppose you keep your savings in a fund, and on a Friday evening you need cash that the fund can't pay out until Monday. You could sell your shares and lose your place in the fund. Lenora lets you borrow dollars against the shares while they stay in your own wallet.
+Suppose you keep your savings in a fund, and on a Friday evening you need cash that the fund can't pay out until Monday. You could sell your shares and lose your place in the fund. Lenora lets you borrow dollars against the shares and keep them.
 
 It does this by bringing in a third person. Before your loan begins, a buyer the fund already trusts agrees on a price for the shares and sets the cash aside. If you repay, your shares unlock and the buyer's cash is released. If you don't, that cash repays the lender in full.
 
@@ -25,15 +25,18 @@ The holders are already here. On Stellar's main network, Franklin Templeton's BE
 
 ## What is new
 
-Lenora joins two protections that we haven't found together in another project on Stellar. The holder keeps the shares, and the lender is certain of the dollars.
+Lenora joins two protections that we haven't found together in another project on Stellar. The holder's shares are kept apart and safe, and the lender is certain of the dollars.
 
-**The shares stay in the wallet you already have.** You don't move them into a lending pool or into a new account. Your fund's token locks the exact number you signed for, in the place where the issuer has already approved you to hold them.
+**Your shares are never mixed with anyone else's.** Lenora has no pool of collateral. What happens to your shares depends on the kind of fund you hold, and both kinds run today.
+
+- If the fund's token can lock shares, they stay in the wallet you already have. The token locks the exact number you signed for, in the place where the issuer has already approved you to hold them.
+- If the fund is an ordinary Stellar asset, as USTRY and USDY are, the token can't lock part of a balance. The shares you pledge wait in a safe opened for you alone, and they can only leave it to come back to you or to go to your buyer after a missed deadline. The issuer doesn't have to change anything.
 
 **The lender is repaid in every case.** The cash is locked before the loan opens, so the lender doesn't depend on the borrower, on the market, or on the shares still being there. In [this loan](https://stellar.expert/explorer/testnet/tx/8ef7b9a23d67fe14ddcbeff13b828a249067dfdbabd7a0799ad2ba733d06afcb) the issuer took back every pledged share, and the lender still received the full amount with interest.
 
 **A falling price can't take your shares.** Lenora never reads a market price. Your deadline is the only thing that can end a loan, and a payment made before it is always accepted.
 
-**The issuer gives up very little.** We separated the small permission a loan needs from the powers an issuer keeps. We call it a `lien`, and it adds about sixty lines to OpenZeppelin's regulated token. [Any issuer can add it](docs/issuers.md), and any lending contract can use it.
+**The issuer gives up very little.** For funds that lock shares inside a wallet, we separated the small permission a loan needs from the powers an issuer keeps. We call it a `lien`, and it adds about sixty lines to OpenZeppelin's regulated token. [Any issuer can add it](docs/issuers.md), and any lending contract can use it.
 
 ## See the proof
 
@@ -48,6 +51,15 @@ Each of these is a transaction on Stellar's public ledger, recorded on 28 Decemb
 | The issuer took back every share pledged for a third loan | [View](https://stellar.expert/explorer/testnet/tx/bef8f3d2c26318690c74fea2ca2c8ba25c19efa7b1b6e4f062041aaaa7fd2fa6) |
 | That loan closed, and the lender was still repaid in full | [View](https://stellar.expert/explorer/testnet/tx/8ef7b9a23d67fe14ddcbeff13b828a249067dfdbabd7a0799ad2ba733d06afcb) |
 | An ordinary lender with the same fund was refused the shares and received nothing | [View](https://stellar.expert/explorer/testnet/tx/d9be64ec4233f90a3f43d3d35bd85a81c21a80c69810ced42bb30648d70bfa72) |
+
+These come from a test copy of USTRY, whose pledged shares wait in a safe.
+
+| What happened | Transaction |
+|---|---|
+| One signature moved 400 USTRY into the borrower's own safe and delivered the dollars | [View](https://stellar.expert/explorer/testnet/tx/10f241d11fa4aaa5aafdb1fe1d01a2f8dbc3e57aec6894508bdd01dda230acd8) |
+| The loan was repaid and every USTRY came back | [View](https://stellar.expert/explorer/testnet/tx/f1bac0a96a5ad3a05ec329a6578a243dc7c593a7faaad13cb08b8d205c40c63c) |
+| The issuer emptied one borrower's safe, and another borrower's safe was untouched | [View](https://stellar.expert/explorer/testnet/tx/4f772ac704b90358daedb10d0ca39b27876a1c7ece871754ae0bb2b9ed570abb) |
+| That loan closed, and the lender was still repaid in full | [View](https://stellar.expert/explorer/testnet/tx/cdb4f7dd81ce58a369bf78f4a3ad3f58535f158ca0b77afec92a793768b9d1fc) |
 
 You can check all of them, and the code that is running, with one command that only reads:
 
@@ -66,11 +78,12 @@ You need Node 22 or newer. You don't need a wallet, any keys or an `.env` file.
 npm install
 npm run dev       # the website and app, at http://localhost:5199
 npm run demo      # four real loans on testnet, in about four minutes
+npm run demo:safe # three more, with a test copy of USTRY and a safe for each borrower
 ```
 
 The demo repays one loan and lets three go unpaid. In one of those the issuer takes the shares back, and in another the buyer loses approval. It checks every balance, prints a link to every transaction, and stops with an error if anything is off.
 
-In the app you can borrow, lend, or stand behind other people's loans as a buyer. A new account receives 1,000 shares and $1,000 in testnet funds. If you already use a Stellar wallet, you can connect Varial (formerly Freighter), xBull or Albedo instead, set to testnet.
+In the app you choose a fund, and then you can borrow, lend, or stand behind other people's loans as a buyer. A new account receives 1,000 shares and $1,000 in testnet funds. If you already use a Stellar wallet, you can connect Varial (formerly Freighter), xBull or Albedo instead, set to testnet.
 
 ## How a loan works
 
@@ -108,37 +121,40 @@ Two details matter to developers. Whoever closes a loan while the buyer can't re
 | Piece | On testnet today | On mainnet |
 |---|---|---|
 | Loan contract | [Live](https://stellar.expert/explorer/testnet/contract/CAJYGAFHUKNTEKC5CMJXIFEJ54LP5YJGHGHNFX7NKXGYHEU3FBOZOFDS) | The same code |
-| Fund | [Our own fund token](https://stellar.expert/explorer/testnet/contract/CDDQDC7QWXR65KWJMY7SS23TXAJYLG64NIK25WBH42FFSO2RACES5UWL), built on OpenZeppelin's | A fund whose issuer grants the `lien` role |
+| Ordinary assets | Our test copies of USTRY and USDY, each with [its own loan contract](https://stellar.expert/explorer/testnet/contract/CBRDVP77XGTE4KPPNDMER432IMS5XXU4ITSFAHVAS7M7ZHF4PBQS53KH) and [safes](https://stellar.expert/explorer/testnet/contract/CD2IZ3JVYKPOFJAPSDUXWZHPT2TZI7RTX4ERQCLR5ZX2UQW6XZLWGF44) | The real USTRY and USDY |
+| Fund that locks shares | [Our own fund token](https://stellar.expert/explorer/testnet/contract/CDDQDC7QWXR65KWJMY7SS23TXAJYLG64NIK25WBH42FFSO2RACES5UWL), built on OpenZeppelin's | A fund whose issuer grants the `lien` role |
 | Dollar | [Our own testnet dollar](https://stellar.expert/explorer/testnet/contract/CACDFEA5ZBHXZ577KAOZA56M6OU7TKAW3XQWJTPEXIYFPV545OTQEX5S) | USDC |
 | Approvals | [A list of holders](https://stellar.expert/explorer/testnet/contract/CBNINM6XT6Z4DEPUNXTCJJ52JRBXYFOPP7MXHQVLV6ZMINOUM3DRQUXP) that new accounts join by themselves | The issuer's own checks |
 | Passkey accounts | OpenZeppelin's account contract, through Stellar's Smart Account Kit | The same, with a sponsor for network fees |
 
-The loans, refusals and defaults are real transactions between separate accounts. The [ordinary loan](https://stellar.expert/explorer/testnet/contract/CC7GF2I4VC7SNUUE4XB5DDSIDCVTE6LBFYCK3XZMNYHQ3FHLNNBSXBKZ) we compare ourselves with is a standard collateral contract that we wrote for the purpose. No fund issuer has adopted Lenora yet, and finding the first one is our next step.
+The loans, refusals and defaults are real transactions between separate accounts. The [ordinary loan](https://stellar.expert/explorer/testnet/contract/CC7GF2I4VC7SNUUE4XB5DDSIDCVTE6LBFYCK3XZMNYHQ3FHLNNBSXBKZ) we compare ourselves with is a standard collateral contract that we wrote for the purpose. The copies of USTRY and USDY are ordinary Stellar assets that we issued, with the same powers to block a wallet and take shares back that the real issuers have. We have no connection with those issuers. No fund has added the `lien` role yet, and finding the first one is a next step.
 
-The launch command for mainnet is ready. It checks everything and shows the cost, and it sends nothing until you ask it to.
+The launch commands for mainnet are ready. They check everything and show the cost, and they send nothing until you ask them to.
 
 ```sh
-npm run launch                  # check everything and show the cost
-npm run launch -- --rehearse    # the same launch on testnet
+npm run launch -- USTRY                 # check everything and show the cost
+npm run launch -- USTRY --rehearse      # the same launch on testnet
+npm run first-loan -- USTRY --rehearse  # one small loan, opened and repaid
 ```
 
 ## For developers
 
 | Command | What it does |
 |---|---|
-| `cargo test --workspace` | Runs the 40 contract tests |
-| `npm test` | Runs the 17 website tests |
+| `cargo test --workspace` | Runs the 60 contract tests |
+| `npm test` | Runs the 22 website tests |
 | `npm run lint` | Checks the website and script code |
 | `npm run verify` | Compares this repository with the public ledger |
 | `npm run market-size` | Counts who holds regulated funds on Stellar's main network |
 
-The contract tests include 350 random histories. In 150 of them the issuer takes shares back, unlocks them and freezes wallets in random order, and the lender is always repaid to the last unit. The website's tests check that its sums match the contract's, because someone decides what to sign from those numbers.
+The contract tests include 470 random histories. In 270 of them the issuer takes shares back and blocks wallets in random order, and the lender is always repaid to the last unit. The website's tests check that its sums match the contract's, because someone decides what to sign from those numbers.
 
 | Path | What is there |
 |---|---|
 | [`contracts/lenora`](contracts/lenora/src/lib.rs) | The loan contract |
+| [`contracts/safes`](contracts/safes/src/lib.rs), [`contracts/safe`](contracts/safe/src/lib.rs) | A safe for each borrower, so Lenora works with ordinary Stellar assets |
 | [`contracts/fund-token`](contracts/fund-token/src/lib.rs) | OpenZeppelin's regulated token 0.8.0 with the `lien` role |
-| `contracts/issuer-rules`, `contracts/test-dollar`, `contracts/demo-faucet` | Stand-ins for the issuer and the dollar on testnet |
+| `contracts/issuer-rules`, `contracts/test-dollar`, `contracts/demo-faucet`, `contracts/demo-issuer` | Stand-ins for the issuer and the dollar on testnet |
 | `contracts/ordinary-loan` | The loan we compare ourselves with |
 | `web` | The website and app |
 | `scripts` | The commands on this page |
@@ -149,8 +165,10 @@ The contract tests include 350 random histories. In 150 of them the issuer takes
 ```sh
 stellar contract build
 npm run deploy                  # six new contracts on testnet, with a throwaway key
+npm run deploy:funds            # test copies of USTRY and USDY, with their safes
 npm run market                  # the offers and bids the app starts with
 npm run demo -- --save          # record fresh proof for `npm run verify`
+npm run demo:safe -- --save     # the same for loans with a safe
 ```
 
 On Windows, run the Rust commands in WSL or with the Microsoft C++ build tools installed.

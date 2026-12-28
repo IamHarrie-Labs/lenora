@@ -103,8 +103,12 @@ export function Proof() {
 
 const PROTECTS = [
   [
-    'Your shares stay in your wallet during the loan',
-    'When you borrow, the shares lock where they are. The fund’s own token records the exact number you signed for, so the rest of your shares can’t be touched.',
+    'Your shares are never mixed with anyone else’s',
+    'Where a fund’s token allows it, the shares lock inside your own wallet. For other funds, such as USTRY and USDY, they wait in a safe opened for you alone. Either way, only the exact number you signed for is locked.',
+  ],
+  [
+    'A safe opens in two directions only',
+    'It returns your shares when you repay, or delivers them to your buyer after a missed deadline. Nobody has a key to it, and what happens to another borrower’s safe has no effect on yours.',
   ],
   [
     'The repayment is set aside first',

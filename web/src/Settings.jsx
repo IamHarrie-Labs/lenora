@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Contracts } from './Docs.jsx'
+import { mainFund } from './funds.js'
+import { mainHolding } from './Funds.jsx'
 import { regainApproval } from './lenora.js'
 import { isTest, network } from './network.js'
 import { Address, Approval, Avatar, Name } from './Profile.jsx'
@@ -41,8 +43,11 @@ const SECTIONS = [
           <Row title="Signed in with">
             <span>{account.signer.name}</span>
           </Row>
-          <Row title="Fund approval" note="The fund’s issuer decides who may hold its shares.">
-            {isTest && account.wallet && !account.wallet.approved && !account.settingUp ? (
+          <Row
+            title="Fund approval"
+            note={`The issuer of ${mainFund.title} decides who may hold its shares.`}
+          >
+            {isTest && account.wallet && !mainHolding(account).approved && !account.settingUp ? (
               <button
                 type="button"
                 className="button plain"
@@ -53,7 +58,7 @@ const SECTIONS = [
                 Request
               </button>
             ) : (
-              <Approval ok={account.wallet?.approved} />
+              <Approval ok={mainHolding(account)?.approved} />
             )}
           </Row>
         </div>

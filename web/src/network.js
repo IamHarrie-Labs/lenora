@@ -25,6 +25,7 @@ const NETWORKS = {
     rpc: 'https://mainnet.sorobanrpc.com',
     explorer: 'https://stellar.expert/explorer/public',
     friendbot: null,
+    horizon: 'https://horizon.stellar.org',
     deployment: mainnet,
     usdcIssuer: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN',
   },
@@ -34,5 +35,6 @@ export const networkName = import.meta.env?.VITE_NETWORK ?? globalThis.process?.
 export const network = NETWORKS[networkName]
 if (!network) throw new Error(`Unknown network: ${networkName}`)
 export const isTest = networkName === 'testnet'
-/** False until Lenora and a fund that accepts it are both on this network. */
-export const isLive = Boolean(network.deployment.contracts.lenora && network.deployment.contracts.fund)
+const { contracts, funds = [] } = network.deployment
+/** False until Lenora and a fund it can lend against are both on this network. */
+export const isLive = Boolean((contracts.lenora && contracts.fund) || funds.length)

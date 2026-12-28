@@ -1,6 +1,6 @@
 # Adding Lenora to your fund
 
-This guide is for the team that runs a tokenized fund on Stellar. It explains the one permission Lenora asks for, what that permission can and can't do, and how to add it to a token built on OpenZeppelin's regulated token.
+This guide is for the team that runs a tokenized fund on Stellar. If your asset is an ordinary Stellar asset, Lenora can already lend against it with [a safe for each borrower](architecture.md#ordinary-assets-and-safes), and you have nothing to change. This guide explains the better option, where the shares never leave the holder's wallet. It covers the one permission Lenora asks for, what that permission can and can't do, and how to add it to a token built on OpenZeppelin's regulated token.
 
 ## Why a new role is needed
 

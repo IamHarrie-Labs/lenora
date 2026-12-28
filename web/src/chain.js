@@ -7,6 +7,7 @@ import {
   Operation,
   TransactionBuilder,
   StrKey,
+  hash as sha256,
   nativeToScVal,
   rpc,
   scValToNative,
@@ -172,14 +173,31 @@ export async function submit(key, op, { spareWriteBytes = 0 } = {}) {
   }
 }
 
-/** Mainnet only: let this wallet hold USDC, which is a classic Stellar asset. */
-export async function addDollar(key) {
+/** Send ordinary Stellar operations, which don't call a contract. */
+export async function sendClassic(key, ...operations) {
   const tx = builder(await server.getAccount(key.publicKey()))
-    .addOperation(Operation.changeTrust({ asset: new Asset('USDC', network.usdcIssuer) }))
-    .build()
-  const { hash, result } = await sendAndWait(tx, key)
+  for (const op of operations) tx.addOperation(op)
+  const { hash, result } = await sendAndWait(tx.build(), key)
   if (result.status !== 'SUCCESS') throw new CallError(`Transaction ${result.status}`, hash)
   return { hash }
+}
+
+/** Let an ordinary wallet hold an asset. Passkey accounts hold any asset without this. */
+export const addAsset = (key, { code, issuer }) =>
+  sendClassic(key, Operation.changeTrust({ asset: new Asset(code, issuer) }))
+/** Mainnet only: the same for USDC. */
+export const addDollar = (key) => addAsset(key, { code: 'USDC', issuer: network.usdcIssuer })
+
+/** The address a contract will have, so two contracts can name each other from the start. */
+export function addressOf(deployer, salt) {
+  const from = new xdr.ContractIdPreimageFromAddress({ address: new Address(deployer).toScAddress(), salt })
+  const preimage = xdr.HashIdPreimage.envelopeTypeContractId(
+    new xdr.HashIdPreimageContractId({
+      networkId: sha256(new TextEncoder().encode(network.passphrase)),
+      contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(from),
+    }),
+  )
+  return StrKey.encodeContract(sha256(preimage.toXDR()))
 }
 
 export const call = (key, contract, fn, ...args) => submit(key, invokeOp(contract, fn, args))

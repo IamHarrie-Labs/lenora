@@ -1,8 +1,12 @@
 // Launches Lenora on Stellar mainnet.
 //
-//   npm run launch                 check everything and show the cost; sends nothing
-//   npm run launch -- --send       really deploy, with real XLM
-//   npm run launch -- --rehearse   run the same launch on testnet with free XLM
+//   npm run launch -- USTRY        check everything and show the cost; sends nothing
+//   npm run launch -- USTRY --send       really deploy, with real XLM
+//   npm run launch -- USTRY --rehearse   run the same launch on testnet with free XLM
+//
+// Name an ordinary Stellar asset, such as USTRY or USDY, to lend against it with a
+// safe for each borrower. Without a name, Lenora opens for a fund that can lock
+// shares inside a wallet.
 //
 // Settings come from .env.mainnet, which git ignores:
 //   DEPLOYER_SECRET  a funded account that pays, and runs the pilot fund
@@ -16,11 +20,29 @@ const send = rehearse || process.argv.includes('--send')
 process.env.NETWORK = rehearse ? 'testnet' : 'mainnet'
 if (!rehearse && existsSync('.env.mainnet')) process.loadEnvFile('.env.mainnet')
 
-const { Address, Keypair, Operation, StrKey, TransactionBuilder, rpc } = await import('@stellar/stellar-sdk')
-const { addr, call, contractUrl, i128, newWallet, server, str, submit, sym } =
+const {
+  Address,
+  Asset,
+  AuthClawbackEnabledFlag,
+  AuthRevocableFlag,
+  Keypair,
+  Operation,
+  StrKey,
+  TransactionBuilder,
+  rpc,
+} = await import('@stellar/stellar-sdk')
+const { addr, call, contractUrl, i128, newWallet, read, sendClassic, server, str, submit, sym } =
   await import('../web/src/chain.js')
+const { newSalts, openFund } = await import('./open-fund.js')
 const { network } = await import('../web/src/network.js')
 const tested = JSON.parse(readFileSync('deployments/testnet.json', 'utf8')).wasmHashes
+
+// Checked against each company's own website and the public ledger on 28 December 2026.
+const ISSUERS = {
+  USTRY: 'GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC',
+  USDY: 'GAJMPX5NBOG6TQFPQGRABJEEB2YE7RFRLUKJDZAZGAD5GFX4J7TADAZ6',
+}
+const code = process.argv.slice(2).find((a) => !a.startsWith('--'))
 
 const FILE = rehearse ? 'target/rehearsal.json' : 'deployments/mainnet.json'
 const WASM = process.env.WASM_DIR ?? 'target/wasm32v1-none/release'
@@ -36,9 +58,12 @@ const state = rehearse
 const done = state.contracts
 const save = () => writeFileSync(FILE, JSON.stringify(state, null, 2) + '\n')
 
+if (code && !ISSUERS[code]) stop(`choose one of ${Object.keys(ISSUERS).join(', ')}.`)
+if (state.funds?.some((f) => f.code === code)) stop(`Lenora is already open for ${code}.`)
+
 const { FUND, PILOT_HOLDERS = '', DEPLOYER_SECRET } = process.env
 if (FUND && !StrKey.isValidContract(FUND)) stop('FUND is not a contract address.')
-const pilot = !FUND
+const pilot = !FUND && !code
 const extra = rehearse
   ? [Keypair.random().publicKey()]
   : PILOT_HOLDERS.split(',')
@@ -47,19 +72,40 @@ const extra = rehearse
 if (extra.some((h) => !StrKey.isValidEd25519PublicKey(h))) stop('PILOT_HOLDERS has a wrong address.')
 if (send && !rehearse && !DEPLOYER_SECRET) stop('put DEPLOYER_SECRET in .env.mainnet first.')
 
-const files = (pilot ? ['issuer_rules', 'fund_token', 'lenora'] : ['lenora']).map((name) => {
+const needed = code
+  ? ['safe', 'safes', 'lenora']
+  : pilot
+    ? ['issuer_rules', 'fund_token', 'lenora']
+    : ['lenora']
+const files = needed.map((name) => {
   const wasm = readFileSync(`${WASM}/${name}.wasm`)
   const hash = createHash('sha256').update(wasm).digest()
   // Only ship the exact code that ran on testnet.
   if (hash.toString('hex') !== tested[name]) stop(`${name}.wasm differs from the copy tested on testnet.`)
   return { name, wasm, hash }
 })
-console.log(`${network.label}: ${pilot ? 'our own pilot fund' : `fund ${FUND}`}, cash ${done.dollar}`)
+const target = code ?? (pilot ? 'our own pilot fund' : `fund ${FUND}`)
+console.log(`${network.label}: ${target}, cash ${done.dollar}`)
 console.log('Code matches the copy tested on testnet.')
 
 const key = rehearse ? await newWallet() : DEPLOYER_SECRET && Keypair.fromSecret(DEPLOYER_SECRET)
 // Without a key, price the upload from a well-known account (Circle's USDC issuer). Nothing is signed.
 const payer = key?.publicKey() ?? 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN'
+/** The asset to lend against. A rehearsal makes a copy that its issuer can block and take back. */
+async function findAsset() {
+  if (!rehearse) return new Asset(code, ISSUERS[code])
+  const issuer = await newWallet()
+  const copy = new Asset(code, issuer.publicKey())
+  await sendClassic(issuer, Operation.setOptions({ setFlags: AuthRevocableFlag | AuthClawbackEnabledFlag }))
+  await submit(issuer, Operation.createStellarAssetContract({ asset: copy }))
+  return copy
+}
+const asset = code && (await findAsset())
+const token = asset?.contractId(network.passphrase)
+if (asset) {
+  if ((await read(token, 'name')) !== `${code}:${asset.getIssuer()}`) stop(`${token} isn't ${code}.`)
+  console.log(`${code} is issued by ${asset.getIssuer()}`)
+}
 let cost = 0
 for (const { name, wasm } of files) {
   const tx = new TransactionBuilder(await server.getAccount(payer), {
@@ -110,9 +156,29 @@ async function deploy(as, name, ...constructorArgs) {
   })
 }
 
-state.issuer = pilot ? payer : null
 state.firstLedger ??= (await server.getLatestLedger()).sequence
 console.log('\nLaunching')
+if (code) {
+  const xlm = async () => Number((await server.getAccountEntry(payer)).balance.toString()) / 1e7
+  const before = await xlm()
+  for (const { name, wasm, hash } of files) {
+    await once(`uploaded ${name}`, () => submit(key, Operation.uploadContractWasm({ wasm })))
+    state.wasmHashes = { ...state.wasmHashes, [name]: hash.toString('hex') }
+  }
+  // Saved first, so a launch that stops halfway finds the same two addresses again.
+  state.salts ??= {}
+  state.salts[code] ??= newSalts().map((s) => s.toString('hex'))
+  save()
+  const salts = state.salts[code].map((s) => Buffer.from(s, 'hex'))
+  const { lenora, safes } = await openFund(key, { asset: token, dollar: done.dollar, salts, once })
+  state.funds = [...(state.funds ?? []), { code, issuer: asset.getIssuer(), token, lenora, safes }]
+  state.deployedAt ??= new Date().toISOString()
+  save()
+  console.log(`\nLenora for ${code}: ${contractUrl(lenora)}`)
+  console.log(`Spent ${(before - (await xlm())).toFixed(2)} XLM. Saved to ${FILE}`)
+  process.exit()
+}
+state.issuer = pilot ? payer : null
 const me = addr(payer)
 if (pilot) {
   await deploy('rules', 'issuer_rules', me)

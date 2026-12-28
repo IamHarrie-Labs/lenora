@@ -1,5 +1,6 @@
 // The Lenora loan story, one function per step.
 import {
+  addAsset,
   addr,
   call,
   i128,
@@ -13,6 +14,7 @@ import {
   u32,
   u64,
 } from './chain.js'
+import { mainFund } from './funds.js'
 import { ONE } from './money.js'
 import { network } from './network.js'
 
@@ -39,27 +41,30 @@ export async function setUpPeople(onStep = () => {}) {
   return { lender, buyer, borrower }
 }
 
-export const postOffer = (lender, { cash, interestBps, term }) =>
-  call(lender, ids.lenora, 'post_offer', addr(lender.publicKey()), i128(cash), u32(interestBps), u64(term))
+/**
+ * Every fund has a Lenora contract of its own, and each one counts from 1. So an
+ * id also says which contract it is `at`, and whatever is done with it goes there.
+ */
+const open = async (at, who, fn, ...args) => {
+  const done = await call(who, at, fn, addr(who.publicKey()), ...args)
+  return { ...done, value: { ...done.value, at } }
+}
+const on = (who, id, fn) => call(who, id.at, fn, idOf(id))
 
-export const postBid = (buyer, { cash, price, feeBps }) =>
-  call(buyer, ids.lenora, 'post_bid', addr(buyer.publicKey()), i128(cash), i128(price), u32(feeBps))
+export const postOffer = (lender, { cash, interestBps, term, fund = mainFund }) =>
+  open(fund.lenora, lender, 'post_offer', i128(cash), u32(interestBps), u64(term))
 
-export const borrow = (borrower, { offer, bid, shares, principal }) =>
-  call(
-    borrower,
-    ids.lenora,
-    'borrow',
-    addr(borrower.publicKey()),
-    idOf(offer),
-    idOf(bid),
-    i128(shares),
-    i128(principal),
-  )
+export const postBid = (buyer, { cash, price, feeBps, fund = mainFund }) =>
+  open(fund.lenora, buyer, 'post_bid', i128(cash), i128(price), u32(feeBps))
+
+export async function borrow(borrower, { offer, bid, shares, principal }) {
+  if (offer.at !== bid.at) throw new Error('This offer and this buyer are for different funds.')
+  return open(offer.at, borrower, 'borrow', idOf(offer), idOf(bid), i128(shares), i128(principal))
+}
 
 export const tryToMoveLocked = (borrower, to, amount) => submitTransferAnyway(borrower, ids.fund, to, amount)
 
-export const repay = (borrower, loan) => call(borrower, ids.lenora, 'repay', idOf(loan))
+export const repay = (borrower, loan) => on(borrower, loan, 'repay')
 
 /**
  * If the buyer can't receive the shares, the token rolls the delivery back and
@@ -67,7 +72,7 @@ export const repay = (borrower, loan) => call(borrower, ids.lenora, 'repay', idO
  * touched, but the dry run leaves them out, so ask for more room than it says.
  */
 export const settle = (anyone, loan) =>
-  submit(anyone, invokeOp(ids.lenora, 'settle', [idOf(loan)]), { spareWriteBytes: 1_000 })
+  submit(anyone, invokeOp(loan.at, 'settle', [idOf(loan)]), { spareWriteBytes: 1_000 })
 
 const TOO_EARLY = 13
 /** Close an overdue loan. The ledger's clock runs a few seconds behind ours, so give it time to catch up. */
@@ -82,11 +87,11 @@ export async function settleWhenDue(anyone, loan) {
   }
 }
 
-export const deliver = (anyone, loan) => call(anyone, ids.lenora, 'deliver', idOf(loan))
-export const unlock = (anyone, loan) => call(anyone, ids.lenora, 'unlock', idOf(loan))
-export const cancelOffer = (lender, offer) => call(lender, ids.lenora, 'cancel_offer', idOf(offer))
-export const cancelBid = (buyer, bid) => call(buyer, ids.lenora, 'cancel_bid', idOf(bid))
-export const withdraw = (who) => call(who, ids.lenora, 'withdraw', addr(who.publicKey()))
+export const deliver = (anyone, loan) => on(anyone, loan, 'deliver')
+export const unlock = (anyone, loan) => on(anyone, loan, 'unlock')
+export const cancelOffer = (lender, offer) => on(lender, offer, 'cancel_offer')
+export const cancelBid = (buyer, bid) => on(buyer, bid, 'cancel_bid')
+export const withdraw = (who, fund = mainFund) => call(who, fund.lenora, 'withdraw', addr(who.publicKey()))
 
 /**
  * Testnet only: open this account if it needs opening, approve it with the test fund and hand it
@@ -104,6 +109,18 @@ export async function getTestFunds(who, { open } = {}) {
 }
 export const getTestDollars = (key, amount) =>
   call(key, ids.dollar, 'drip', addr(key.publicKey()), i128(amount))
+
+/**
+ * Testnet only: 1,000 shares of a test copy. An ordinary wallet signs once to say
+ * it may hold the asset, if it doesn't already, and a helper sends the rest.
+ */
+export async function getTestShares(key, fund, { add }) {
+  const [helper] = await Promise.all([newWallet(), add && addAsset(key, fund)])
+  return call(helper, fund.desk, 'give', addr(key.publicKey()))
+}
+/** The stand-in issuer takes back shares from the safe of someone who asked for it. */
+export const losePledged = (who, fund, amount) =>
+  call(who, fund.desk, 'take_back', addr(who.publicKey()), i128(amount))
 
 /** The test fund's issuer takes back shares from a wallet that asked for it. */
 export const loseShares = (who, amount) =>
@@ -140,28 +157,44 @@ export const ordinaryClaim = (lender, borrower, loan) =>
     like: { who: borrower.publicKey(), op: invokeOp(ids.ordinary, 'repay', [idOf(loan)]) },
   })
 
-export const getLoan = (id) => read(ids.lenora, 'loan', idOf(id))
+export const getLoan = (id) => read(id.at, 'loan', idOf(id))
 
-export async function balances(who) {
+const NO_TRUSTLINE = 13
+/** A Stellar asset refuses to answer for an ordinary wallet that hasn't added it. */
+const balanceOf = (token, who) =>
+  read(token, 'balance', who).catch((e) => {
+    if (e.code === NO_TRUSTLINE) return null
+    throw e
+  })
+
+/** How much of a fund someone has, wherever it is kept, and how much of it is locked. */
+export async function holding(who, fund) {
   const a = addr(who)
-  const [shares, locked, cash, credit, approved] = await Promise.all([
-    read(ids.fund, 'balance', a),
-    read(ids.fund, 'get_frozen_tokens', a),
-    // Real USDC refuses to answer for a wallet that hasn't added it yet.
-    read(ids.dollar, 'balance', a).catch((e) => {
-      if (e.code === 13) return null
-      throw e
-    }),
-    read(ids.lenora, 'credit', a),
-    ids.rules ? read(ids.rules, 'is_approved', a) : true,
-  ])
-  return {
-    shares,
-    locked,
-    free: shares - locked,
-    cash: cash ?? 0n,
-    needsDollar: cash === null,
-    credit,
-    approved,
+  if (!fund.safes) {
+    const [shares, locked, approved] = await Promise.all([
+      read(fund.token, 'balance', a),
+      read(fund.token, 'get_frozen_tokens', a),
+      ids.rules ? read(ids.rules, 'is_approved', a) : true,
+    ])
+    return { shares, locked, free: shares - locked, approved, needsAsset: false }
   }
+  const [free, locked, safe] = await Promise.all([
+    balanceOf(fund.token, a),
+    read(fund.safes, 'get_frozen_tokens', a),
+    read(fund.safes, 'safe_of', a),
+  ])
+  const needsAsset = free === null
+  const approved = !needsAsset && (await read(fund.token, 'authorized', a))
+  return { shares: (free ?? 0n) + locked, locked, free: free ?? 0n, approved, needsAsset, safe }
+}
+
+export async function dollars(who) {
+  const cash = await balanceOf(ids.dollar, addr(who))
+  return { cash: cash ?? 0n, needsDollar: cash === null }
+}
+export const creditOf = (who, fund) => read(fund.lenora, 'credit', addr(who))
+
+export async function balances(who, fund = mainFund) {
+  const [held, cash, credit] = await Promise.all([holding(who, fund), dollars(who), creditOf(who, fund)])
+  return { ...held, ...cash, credit }
 }

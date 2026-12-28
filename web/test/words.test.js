@@ -8,10 +8,10 @@ import { STATUS } from '../src/lenora.js'
 import { ONE } from '../src/money.js'
 import { explain, REASONS } from '../src/terms.js'
 
-const contract = readFileSync(new URL('../../contracts/lenora/src/lib.rs', import.meta.url), 'utf8')
 /** Reads `Name = 3,` lines out of one Rust enum. */
-const rustEnum = (name) => {
-  const body = new RegExp(`pub enum ${name} \\{([^}]*)\\}`).exec(contract)[1]
+const rustEnum = (name, crate = 'lenora') => {
+  const source = readFileSync(new URL(`../../contracts/${crate}/src/lib.rs`, import.meta.url), 'utf8')
+  const body = new RegExp(`pub enum ${name} \\{([^}]*)\\}`).exec(source)[1]
   return new Map([...body.matchAll(/^\s*(\w+) = (\d+),/gm)].map(([, word, n]) => [Number(n), word]))
 }
 
@@ -46,8 +46,11 @@ test('money, rates and times read plainly', () => {
   )
 })
 
-test('every error the website explains is one the contract can give', () => {
-  const errors = rustEnum('LenoraError')
+test('every error the website explains is one the contracts can give', () => {
+  const lenora = rustEnum('LenoraError'),
+    safes = rustEnum('SafesError', 'safes')
+  const errors = new Map([...lenora, ...safes])
+  assert.equal(errors.size, lenora.size + safes.size, 'a number means one thing only')
   const FROM_THE_FUND = 304
   assert.ok(errors.size >= 17)
   for (const code of Object.keys(REASONS).map(Number))

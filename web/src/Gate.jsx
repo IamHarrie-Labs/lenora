@@ -14,7 +14,14 @@ export function Gate({ onEnter }) {
     amount = useRef(0)
   useEffect(() => {
     let on = true
-    listWallets().then((w) => on && setWallets(w))
+    // A slow computer can start an extension after the page, so look a few times.
+    const look = async (again) => {
+      const found = await listWallets()
+      if (!on) return
+      setWallets(found)
+      if (again && found.some((w) => !w.found)) setTimeout(look, 2_000, again - 1)
+    }
+    look(3)
     return () => {
       on = false
     }

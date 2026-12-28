@@ -1,5 +1,7 @@
 // The person's own page, the panel behind their wallet pill, and first steps.
 import { useEffect, useRef, useState } from 'react'
+import { funds } from './funds.js'
+import { mainHolding } from './Funds.jsx'
 import { network } from './network.js'
 import { Loans } from './Portfolio.jsx'
 import { Copy, Empty, Icon, short, units, usd } from './ui.jsx'
@@ -142,7 +144,7 @@ const mine = ({ market, me }) => ({
 
 /** What a newcomer can try, ticked off from the ledger itself. */
 export function Started({ account }) {
-  const { market, me } = account,
+  const { everywhere: market, me } = account,
     { borrowed } = mine(account)
   const did = (name) => market.events.some((e) => e.name === name && e.id.owner === me)
   const steps = [
@@ -183,7 +185,7 @@ export function Started({ account }) {
   )
 }
 export const startedAll = (account) => {
-  const { market, me } = account,
+  const { everywhere: market, me } = account,
     { borrowed } = mine(account)
   return (
     borrowed.some((l) => l.status === 1) &&
@@ -224,21 +226,22 @@ export function Profile({ account }) {
         </h1>
         <p className="who-line">
           <Address account={account} />
-          <Approval ok={wallet.approved} />
+          <Approval ok={mainHolding(account).approved} />
         </p>
         <dl className="figures">
-          <div>
-            <dt>Shares</dt>
-            <dd>{units(wallet.shares)}</dd>
-          </div>
-          <div>
-            <dt>Locked</dt>
-            <dd>{units(wallet.locked)}</dd>
-          </div>
           <div>
             <dt>Dollars</dt>
             <dd>{usd(wallet.cash)}</dd>
           </div>
+          {funds.map((f) => (
+            <div key={f.id}>
+              <dt>{f.title}</dt>
+              <dd>
+                {units(account.holdings[f.id].shares)}
+                <small>{units(account.holdings[f.id].locked)} locked</small>
+              </dd>
+            </div>
+          ))}
         </dl>
       </section>
       <Started account={account} />
@@ -309,7 +312,7 @@ export function Pill({ account, onLeave }) {
           </header>
           <div className="meter">
             <p>
-              <span>Shares locked</span>
+              <span>{account.fund.safes ? `${account.fund.title} locked` : 'Shares locked'}</span>
               <b>
                 {units(wallet?.locked ?? 0n)} of {units(wallet?.shares ?? 0n)}
               </b>

@@ -9,10 +9,13 @@
   },
   "scripts": {
     "demo": "node scripts/demo.js",
+    "demo:safe": "node scripts/demo-safe.js",
     "deploy": "node scripts/deploy.js",
+    "deploy:funds": "node scripts/deploy-funds.js",
     "record": "node scripts/record.js",
     "market": "node scripts/market.js",
     "launch": "node scripts/launch.js",
+    "first-loan": "node scripts/first-loan.js",
     "dev": "vite web",
     "build": "vite build web",
     "verify": "node scripts/verify.js",

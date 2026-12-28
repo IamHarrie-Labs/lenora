@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { deadlineLink } from './calendar.js'
+import { contractUrl } from './chain.js'
+import { fundOf } from './funds.js'
 import { borrow, deliver, ONE, repay, settleWhenDue, unlock } from './lenora.js'
 import { idKey } from './market.js'
 import { buyers, lengths, mostFor, priceUp } from './terms.js'
@@ -11,7 +13,6 @@ import {
   Empty,
   Fan,
   Field,
-  FUND,
   Icon,
   parse,
   part,
@@ -34,6 +35,7 @@ const OPEN = 0,
 export function LoanRow({ loan, account, as = 'borrower' }) {
   const now = useNow()
   const { run, signer, busy, wallet } = account
+  const { unit, safes } = fundOf(loan.id)
   const ends = Number(loan.deadline) * 1000,
     late = loan.status === OPEN && now >= ends,
     left = ends - now
@@ -73,7 +75,9 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
       <dl>
         <div>
           <dt>{loan.status === OPEN ? 'Locked' : 'Shares'}</dt>
-          <dd>{units(loan.shares)}</dd>
+          <dd>
+            {units(loan.shares)} {unit}
+          </dd>
         </div>
         <div>
           <dt>{loan.status === OPEN ? (late ? 'Deadline passed' : 'Time left') : 'Deadline'}</dt>
@@ -89,8 +93,11 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
           loan.status === OPEN &&
           !late &&
           !short &&
-          act(`Repay ${usd(loan.due)}`, 'Repaying your loan', 'Repaid. Your shares are unlocked.', () =>
-            repay(signer, loan.id),
+          act(
+            `Repay ${usd(loan.due)}`,
+            'Repaying your loan',
+            safes ? `Repaid. Your ${unit} is back in your wallet.` : 'Repaid. Your shares are unlocked.',
+            () => repay(signer, loan.id),
           )}
         {as === 'borrower' && loan.status === OPEN && left > 3_600_000 && (
           <a
@@ -126,7 +133,7 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
           act(
             'Unlock the shares',
             'Unlocking the shares',
-            'The shares are unlocked.',
+            safes ? `Your ${unit} is back in your wallet.` : 'The shares are unlocked.',
             () => unlock(signer, loan.id),
             true,
           )}
@@ -160,10 +167,10 @@ export function Loans({ loans, account, as, empty }) {
 }
 
 function Ticket({ account, onPreview }) {
-  const { wallet, market, me, run, busy, signer } = account
+  const { wallet, market, me, run, busy, signer, fund } = account
   const offers = lengths(market.offers, me),
     bids = buyers(market.bids, me)
-  const free = wallet.shares - wallet.locked
+  const { free } = wallet
   const [length, setLength] = useState(null),
     [price, setPrice] = useState(null)
   // Until someone types, suggest a quarter of their shares and most of what those can borrow.
@@ -213,7 +220,9 @@ function Ticket({ account, onPreview }) {
     e.preventDefault()
     const done = await run(
       'Opening your loan',
-      `${usd(q.received)} is in your wallet. Your shares didn’t move.`,
+      fund.safes
+        ? `${usd(q.received)} is in your wallet. Your ${fund.unit} is in your own safe.`
+        : `${usd(q.received)} is in your wallet. Your shares didn’t move.`,
       () => borrow(signer, { offer: offer.id, bid: bid.id, shares, principal: cash }),
     )
     if (done) {
@@ -226,8 +235,8 @@ function Ticket({ account, onPreview }) {
       <h2>Borrow</h2>
       <Field
         id="shares"
-        label="Shares to lock"
-        unit={FUND}
+        label={fund.safes ? `${fund.unit} to lock` : 'Shares to lock'}
+        unit={fund.unit}
         value={sharesText}
         onChange={change}
         error={sharesError}
@@ -284,34 +293,44 @@ function Ticket({ account, onPreview }) {
       )}
       {!enoughCover && <p className="note bad">This buyer can cover {usd(bid.cash)}. Lock fewer shares.</p>}
       <button className="button wide" disabled={!good || tiny || !enoughCover || Boolean(busy)}>
-        {busy ?? (q && !tiny ? `Lock ${units(shares)} shares and borrow ${usd(cash)}` : 'Enter an amount')}
+        {busy ??
+          (q && !tiny ? `Lock ${units(shares)} ${fund.unit} and borrow ${usd(cash)}` : 'Enter an amount')}
       </button>
-      <p className="note">Your shares stay in your wallet, locked, until you repay.</p>
+      <p className="note">
+        {fund.safes
+          ? `Your ${fund.unit} waits in a safe of your own until you repay.`
+          : 'Your shares stay in your wallet, locked, until you repay.'}
+      </p>
     </form>
   )
 }
 
 export function Portfolio({ account }) {
-  const { wallet, market, me } = account
+  const { wallet, market, me, fund } = account
   const [preview, setPreview] = useState(0n)
   const loans = market.loans.filter((l) => l.borrower === me)
   const due = loans.filter((l) => l.status === OPEN && Number(l.deadline) * 1000 > Date.now())
   const owed = due.reduce((n, l) => n + l.due, 0n)
   const next = due.sort((a, b) => Number(a.deadline - b.deadline))[0]
   const bid = buyers(market.bids, me)[0]
-  const free = wallet.shares - wallet.locked
+  const { free } = wallet
   const looking = preview > 0n && preview <= free ? preview : 0n
   const held = Number(wallet.shares)
   return (
     <div className="portfolio">
       <section className="holding">
         <div>
-          <h1>Your fund</h1>
+          <h1>{fund.safes ? `Your ${fund.title}` : 'Your fund'}</h1>
           <p className="big">
             {units(wallet.shares)} <small>shares</small>
           </p>
           {bid && (
             <p className="worth">{usd((wallet.shares * bid.price) / ONE)} at today’s best locked price</p>
+          )}
+          {fund.safes && wallet.locked > 0n && (
+            <a className="safe-link" href={contractUrl(wallet.safe)} target="_blank" rel="noreferrer">
+              See your safe <Icon name="out" size={16} />
+            </a>
           )}
         </div>
         <Fan
@@ -321,7 +340,7 @@ export function Portfolio({ account }) {
           label={`${units(wallet.locked)} of ${units(wallet.shares)} shares locked`}
         >
           <b>{units(wallet.locked + looking)}</b>
-          <span>{looking ? 'would be locked' : 'locked'}</span>
+          <span>{looking ? 'would be locked' : fund.safes ? 'in your safe' : 'locked'}</span>
         </Fan>
         <dl className="figures">
           <div>
@@ -329,7 +348,7 @@ export function Portfolio({ account }) {
             <dd>{usd(wallet.cash)}</dd>
           </div>
           <div>
-            <dt>Free shares</dt>
+            <dt>{fund.safes ? `Free ${fund.unit}` : 'Free shares'}</dt>
             <dd>{units(free)}</dd>
           </div>
           <div>
@@ -352,7 +371,9 @@ export function Portfolio({ account }) {
           as="borrower"
           empty={
             <Empty title="No open loans">
-              Lock some shares to borrow against them. They’ll stay in this wallet.
+              {fund.safes
+                ? `Lock some ${fund.unit} to borrow against it. It waits in a safe of your own.`
+                : 'Lock some shares to borrow against them. They’ll stay in this wallet.'}
             </Empty>
           }
         />

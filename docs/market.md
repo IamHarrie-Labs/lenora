@@ -46,8 +46,16 @@ The rates are examples. Lenders and buyers set their own, and Lenora takes nothi
 
 ## How a fund starts
 
+**USTRY, USDY, CETES and other ordinary Stellar assets** can start without their issuer. One person opens Lenora for the asset, one buyer posts a bid, and loans can begin. Each borrower's pledged shares wait in [a safe of their own](architecture.md#ordinary-assets-and-safes). Nobody has to approve a wallet, or a safe, before it can hold these three, although each company has its own rules about who may buy from it.
+
+**A fund built on OpenZeppelin's regulated token** can go further and keep the shares in the holder's wallet.
+
 1. The issuer adds the `lien` role to its token. The [issuer guide](issuers.md) shows the change, which is about sixty lines.
 2. The issuer gives the role to Lenora, and can withdraw it at any time.
 3. One approved desk posts a bid, and loans can begin. Holders keep their existing wallets and approvals.
 
-Lenora works with tokens that are contracts, such as those built on OpenZeppelin's regulated token. The four funds in the table are classic Stellar assets, which can only be frozen a whole balance at a time. For those, the pledged shares would need an account of their own, which is work we have planned and not yet built.
+**BENJI** is an ordinary asset whose issuer approves each holder. Lenora would work with it once Franklin Templeton approved the borrowers' safes, so it needs their agreement.
+
+## Why no price feed
+
+In February 2026 somebody pushed up the price of USTRY on Stellar's exchange and used it to [borrow about $10 million from a lending pool](https://blocksec.com/blog/yieldblox-dao-incident-on-stellar-oracle-misconfiguration-enabled-a-10m-drain) that trusted that price. Lenora can't be attacked in this way, because it never reads a price. A borrower can only take what a buyer has already promised in cash.

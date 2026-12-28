@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDollar, exists } from './chain.js'
-import { balances, getTestFunds, withdraw } from './lenora.js'
-import { readMarket } from './market.js'
+import { FundPicker, GetFund, mainHolding, useFund } from './Funds.jsx'
+import { funds } from './funds.js'
+import { creditOf, dollars, getTestFunds, holding, withdraw } from './lenora.js'
+import { forFund, readMarket } from './market.js'
 import { isLive, isTest } from './network.js'
 import { Menu } from './Menu.jsx'
 import { Gate } from './Gate.jsx'
@@ -20,42 +22,58 @@ const TABS = [
   ['/app/activity', 'Activity', 'activity'],
 ]
 const REFRESH = 12_000
-const NOTHING = {
-  shares: 0n,
-  locked: 0n,
-  free: 0n,
-  cash: 0n,
-  credit: 0n,
-  needsDollar: false,
-  approved: false,
-}
+const NOTHING = { shares: 0n, locked: 0n, free: 0n, approved: false, needsAsset: false }
+const PENNILESS = { cash: 0n, needsDollar: false, credits: [] }
+
+/** Money the contracts are holding for this wallet, fund by fund. */
+const creditsOf = async (me) =>
+  (await Promise.all(funds.map(async (fund) => ({ fund, amount: await creditOf(me, fund) })))).filter(
+    (c) => c.amount > 0n,
+  )
 
 /** Everything about the connected wallet, kept fresh from the ledger. */
-function useAccount(signer) {
+function useAccount(signer, fund) {
   const [state, setState] = useState({ status: 'loading' })
   const [busy, setBusy] = useState(null)
   const [notice, setNotice] = useState(null)
   const me = signer?.publicKey(),
     turn = useRef(0),
-    shown = useRef(0)
+    shown = useRef(0),
+    held = useRef({})
 
-  const refresh = useCallback(async () => {
-    if (!me) return
-    const mine = ++turn.current
-    // Answers can arrive out of order. Show each one unless a newer one is already up.
-    const newest = () => mine > shown.current && Boolean((shown.current = mine))
-    try {
-      const opened = await exists(me)
-      const [mineNow, market] = await Promise.all([opened ? balances(me) : null, readMarket(me)])
-      if (newest()) setState({ status: opened ? 'ready' : 'new', wallet: mineNow, market })
-    } catch (e) {
-      if (newest())
-        setState((s) => (s.wallet ? { ...s, stale: true } : { status: 'failed', error: explain(e) }))
-    }
-  }, [me])
+  /** Read the chosen fund every time, and the others when something may have changed them. */
+  const refresh = useCallback(
+    async ({ all } = {}) => {
+      if (!me) return
+      const mine = ++turn.current
+      const due = funds.filter((f) => all || f === fund || !held.current[f.id])
+      // Answers can arrive out of order. Show each one unless a newer one is already up.
+      const newest = () => mine > shown.current && Boolean((shown.current = mine))
+      try {
+        const opened = await exists(me)
+        const [cash, credits, fresh, market] = await Promise.all([
+          opened ? dollars(me) : null,
+          opened ? creditsOf(me) : [],
+          opened ? Promise.all(due.map(async (f) => [f.id, await holding(me, f)])) : [],
+          readMarket(me),
+        ])
+        if (!newest()) return
+        held.current = { ...held.current, ...Object.fromEntries(fresh) }
+        setState({
+          status: opened ? 'ready' : 'new',
+          money: opened && { ...cash, credits },
+          holdings: opened && held.current,
+          market,
+        })
+      } catch (e) {
+        if (newest())
+          setState((s) => (s.money ? { ...s, stale: true } : { status: 'failed', error: explain(e) }))
+      }
+    },
+    [me, fund],
+  )
 
   useEffect(() => {
-    setState({ status: 'loading' })
     refresh()
     const t = setInterval(() => {
       if (!document.hidden) refresh()
@@ -71,11 +89,11 @@ function useAccount(signer) {
       setNotice(null)
       try {
         const result = await work((step) => setBusy(step))
-        await refresh()
+        await refresh({ all: true })
         setNotice({ good: true, text: done, hash: result?.hash })
         return result ?? true
       } catch (e) {
-        await refresh()
+        await refresh({ all: true })
         setNotice({ good: false, text: explain(e), hash: e?.hash })
       } finally {
         setBusy(null)
@@ -186,12 +204,10 @@ function AddDollar({ account }) {
 
 /** Cash the contract is holding for this wallet, from any role. */
 function Collect({ account }) {
-  const { credit } = account.wallet
-  if (!credit) return null
-  return (
-    <section className="collect">
+  return account.wallet.credits.map(({ fund, amount: credit }) => (
+    <section className="collect" key={fund.id}>
       <p>
-        <b>{usd(credit)}</b> is waiting for you in Lenora.
+        <b>{usd(credit)}</b> is waiting for you from your {fund.title} loans.
       </p>
       <button
         type="button"
@@ -199,20 +215,22 @@ function Collect({ account }) {
         disabled={Boolean(account.busy)}
         onClick={() =>
           account.run('Collecting your dollars', `${usd(credit)} is in your wallet.`, () =>
-            withdraw(account.signer),
+            withdraw(account.signer, fund),
           )
         }
       >
         Collect
       </button>
     </section>
-  )
+  ))
 }
 
 function Desk({ path, signer, onLeave }) {
   const [settings, setSettings] = useState(false),
-    [name, setName] = useName(signer.publicKey())
-  const live = { ...useAccount(signer), name, setName, openSettings: () => setSettings(true) }
+    [name, setName] = useName(signer.publicKey()),
+    [fund, setFund] = useFund()
+  const read = useAccount(signer, fund)
+  const live = { ...read, fund, setFund, name, setName, openSettings: () => setSettings(true) }
   const Screen =
     {
       '/app/lend': Lend,
@@ -223,9 +241,21 @@ function Desk({ path, signer, onLeave }) {
     }[path] ?? Portfolio
   const { status } = live
   const empty =
-    isTest && (status === 'new' || (status === 'ready' && !live.wallet.approved && live.wallet.shares === 0n))
-  const account = empty ? { ...live, wallet: live.wallet ?? NOTHING, settingUp: true } : live
+    isTest &&
+    (status === 'new' || (status === 'ready' && !mainHolding(live).approved && !mainHolding(live).shares))
+  const holdings = live.holdings || (empty && Object.fromEntries(funds.map((f) => [f.id, NOTHING])))
+  const money = live.money || (empty && PENNILESS)
+  // What is on screen is the chosen fund, next to dollars and loans from all of them.
+  const account = {
+    ...live,
+    holdings,
+    settingUp: empty,
+    wallet: holdings && money && { ...holdings[fund.id], ...money },
+    market: live.market && forFund(live.market, fund),
+    everywhere: live.market,
+  }
   const { wallet } = account
+  const picks = path !== '/app/activity' && path !== '/app/profile'
   return (
     <div className="app">
       <Bar path={path} account={account} onLeave={onLeave} />
@@ -253,7 +283,9 @@ function Desk({ path, signer, onLeave }) {
           <>
             <AddDollar account={account} />
             <Collect account={account} />
-            <Screen account={account} />
+            {picks && <FundPicker account={account} />}
+            {picks && !empty && <GetFund account={account} />}
+            <Screen key={fund.id} account={account} />
           </>
         )}
         {!empty && status === 'new' && (
