@@ -4,7 +4,7 @@ import { funds } from './funds.js'
 import { mainHolding } from './Funds.jsx'
 import { network } from './network.js'
 import { Loans } from './Portfolio.jsx'
-import { Copy, Empty, Icon, short, units, usd } from './ui.jsx'
+import { Copy, Empty, Icon, Money, short, Stats, units, usd } from './ui.jsx'
 
 const COATS = [
   ['#e2543f', '#1a0c27'],
@@ -144,7 +144,7 @@ export function Started({ account }) {
   const did = (name) => market.events.some((e) => e.name === name && e.id.owner === me)
   const steps = [
     ['Open your first loan', borrowed.length > 0, '/app#borrow'],
-    ['Repay it', borrowed.some((l) => l.status === 1), '/app#loans'],
+    ['Repay it', borrowed.some((l) => l.status === 1), borrowed.length ? '/app#loans' : '/app#borrow'],
     ['Offer dollars to lend', did('offer_posted') || market.offers.some((o) => o.lender === me), '/app/lend'],
     ['Cover a loan as a buyer', did('bid_posted') || market.bids.some((b) => b.buyer === me), '/app/buy'],
   ]
@@ -212,23 +212,15 @@ export function Profile({ account }) {
           <Address account={account} />
           {!mainHolding(account).approved && <Approval />}
         </div>
-        <dl className="figures">
-          <div>
-            <dt>Dollars</dt>
-            <dd>{usd(wallet.cash)}</dd>
-          </div>
-          {funds.map((f) => (
-            <div key={f.id}>
-              <dt>{f.title}</dt>
-              <dd>
-                {units(account.holdings[f.id].shares)}
-                {account.holdings[f.id].locked > 0n && (
-                  <small>{units(account.holdings[f.id].locked)} locked</small>
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <Stats
+          items={[
+            ['Dollars', <Money key="d" raw={wallet.cash} />],
+            ...funds.map((f) => {
+              const { shares, locked } = account.holdings[f.id]
+              return [f.title, units(shares), locked > 0n && `${units(locked)} locked`]
+            }),
+          ]}
+        />
       </section>
       <section className="book">
         <div className="tabs" role="tablist" aria-label="Your loans">

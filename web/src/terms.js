@@ -22,6 +22,16 @@ export function mostFor(shares, offer, bid) {
   return most < offer.cash ? most : offer.cash
 }
 
+/** The loan length to suggest first: the shortest that lasts at least a day. */
+export const usual = (offers) => offers.find((o) => o.term_secs >= 86_400n) ?? offers[0]
+
+/** The most someone can borrow with these free shares, given the cash this lender and buyer have. */
+export function reach(free, offer, bid) {
+  if (!offer || !bid || bid.price <= 0n) return 0n
+  const covered = (bid.cash * 10_000_000n) / bid.price
+  return mostFor(free < covered ? free : covered, offer, bid)
+}
+
 export const priceUp = (shares, principal, offer, bid) =>
   quote({ shares, principal, interestBps: offer.interest_bps, price: bid.price, feeBps: bid.fee_bps })
 

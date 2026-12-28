@@ -2,23 +2,26 @@ import { useState } from 'react'
 import { deadlineLink } from './calendar.js'
 import { contractUrl } from './chain.js'
 import { fundOf } from './funds.js'
-import { borrow, deliver, ONE, repay, settleWhenDue, unlock } from './lenora.js'
+import { borrow, deliver, repay, settleWhenDue, unlock } from './lenora.js'
 import { idKey } from './market.js'
-import { buyers, lengths, mostFor, priceUp } from './terms.js'
+import { buyers, lengths, mostFor, priceUp, reach, usual } from './terms.js'
 import { Started, startedAll } from './Profile.jsx'
 import {
   Choices,
+  Clock,
   day,
   dayTime,
   Empty,
   Fan,
   Field,
   Icon,
+  Money,
   parse,
   part,
   percent,
   plain,
   Rows,
+  Stats,
   term,
   units,
   until,
@@ -34,11 +37,12 @@ const OPEN = 0,
 
 export function LoanRow({ loan, account, as = 'borrower' }) {
   const now = useNow()
-  const { run, signer, busy, wallet } = account
+  const { run, signer, busy, wallet, market } = account
   const { unit, safes } = fundOf(loan.id)
   const ends = Number(loan.deadline) * 1000,
     late = loan.status === OPEN && now >= ends,
     left = ends - now
+  const opened = market.events.find((e) => e.name === 'loan_opened' && idKey(e.id) === idKey(loan.id))?.at
   const act = (label, doing, done, work, plainButton) => (
     <button
       type="button"
@@ -50,6 +54,7 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
     </button>
   )
   const short = as === 'borrower' && loan.status === OPEN && wallet.cash < loan.due
+  const shares = `${units(loan.shares)} ${unit}`
   const owing =
     loan.status === REPAID || loan.status === UNLOCK
       ? 'repaid'
@@ -57,7 +62,11 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
         ? { borrower: 'covered by the buyer', lender: 'paid to you', buyer: 'paid from your cash' }[as]
         : late
           ? 'wasn’t repaid'
-          : { borrower: 'to repay', lender: 'owed to you', buyer: 'covered by your cash' }[as]
+          : {
+              borrower: `to unlock ${shares}`,
+              lender: `owed to you, against ${shares}`,
+              buyer: `covered by your cash, for ${shares}`,
+            }[as]
   // Most loans are fine, so only the ones that need something get a badge.
   const badge = late
     ? 'Overdue'
@@ -69,18 +78,15 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
         <p>{owing}</p>
         {badge && <span className="badge">{badge}</span>}
       </div>
-      <dl>
-        <div>
-          <dt>{loan.status === OPEN ? 'Locked' : 'Shares'}</dt>
-          <dd>
-            {units(loan.shares)} {unit}
-          </dd>
-        </div>
-        <div>
-          <dt>{loan.status === OPEN ? (late ? 'Deadline passed' : 'Time left') : 'Deadline'}</dt>
-          <dd title={dayTime(ends)}>{loan.status === OPEN && !late ? until(ends, now) : dayTime(ends)}</dd>
-        </div>
-      </dl>
+      <div className="loan-time">
+        <p>
+          {loan.status === OPEN && !late && <b>{until(ends, now)} left</b>}
+          <span>
+            {loan.status === OPEN && !late ? 'due' : 'was due'} {dayTime(ends)}
+          </span>
+        </p>
+        {loan.status === OPEN && !late && opened && <Clock from={opened} to={ends} now={now} />}
+      </div>
       <div className="loan-act">
         {as === 'borrower' &&
           loan.status === OPEN &&
@@ -171,8 +177,7 @@ function Ticket({ account, onPreview }) {
     [typedCash, setCash] = useState(null)
   const sharesText = typedShares ?? (free > 0n ? plain(part(free, 4n)) : '')
   const [opened] = useState(Date.now)
-  const offer =
-    offers.find((o) => o.term_secs === length) ?? offers.find((o) => o.term_secs >= 86_400n) ?? offers[0]
+  const offer = offers.find((o) => o.term_secs === length) ?? usual(offers)
   const bid = bids.find((b) => b.price === price) ?? bids[0]
   const shares = parse(sharesText),
     most = mostFor(shares, offer, bid)
@@ -261,6 +266,7 @@ function Ticket({ account, onPreview }) {
       />
       <Choices
         legend="If you don’t repay, the buyer pays"
+        list
         value={bid.price}
         onChange={setPrice}
         options={bids.map((b) => ({
@@ -293,62 +299,86 @@ function Ticket({ account, onPreview }) {
   )
 }
 
-export function Portfolio({ account }) {
+/** What someone can borrow now, and how much of the fund is already locked. */
+function Holding({ account, preview, owed, next }) {
   const { wallet, market, me, fund } = account
+  const { free, locked, shares } = wallet
+  const bid = buyers(market.bids, me)[0]
+  const most = reach(free, usual(lengths(market.offers, me)), bid)
+  const [title, amount, note] =
+    shares <= 0n
+      ? ['You can borrow up to', 0n, `This wallet holds no ${fund.title} yet.`]
+      : free <= 0n
+        ? ['You owe', owed, `All ${units(shares)} ${fund.unit} are locked until you repay.`]
+        : [
+            'You can borrow up to',
+            most,
+            bid
+              ? `Against ${units(free)} free ${fund.unit}, at ${usd(bid.price)} each.`
+              : `You hold ${units(free)} free ${fund.unit}. No buyer has cash ready.`,
+          ]
+  return (
+    <section className="holding">
+      <div>
+        <h1>{title}</h1>
+        <p className="big">
+          <Money raw={amount} />
+        </p>
+        <p className="worth">{note}</p>
+        {fund.safes && locked > 0n && (
+          <a className="safe-link" href={contractUrl(wallet.safe)} target="_blank" rel="noreferrer">
+            See your safe <Icon name="out" size={16} />
+          </a>
+        )}
+      </div>
+      <Fan
+        locked={Number(locked)}
+        total={Number(shares)}
+        preview={Number(preview)}
+        label={`${units(locked)} of ${units(shares)} ${fund.unit} locked`}
+      >
+        <b>{units(locked + preview)}</b>
+        <span>{preview ? 'would be locked' : fund.safes ? 'in your safe' : 'locked'}</span>
+      </Fan>
+      <Stats
+        items={[
+          ['Dollars', <Money key="d" raw={wallet.cash} />],
+          ['You owe', <Money key="o" raw={owed} />],
+          ['Next deadline', next ? dayTime(Number(next.deadline) * 1000) : 'None'],
+        ]}
+      />
+    </section>
+  )
+}
+
+export function Portfolio({ account }) {
+  const { wallet, market, me } = account
   const [preview, setPreview] = useState(0n)
   const loans = market.loans.filter((l) => l.borrower === me)
   const due = loans.filter((l) => l.status === OPEN && Number(l.deadline) * 1000 > Date.now())
   const owed = due.reduce((n, l) => n + l.due, 0n)
   const next = due.sort((a, b) => Number(a.deadline - b.deadline))[0]
-  const bid = buyers(market.bids, me)[0]
-  const { free } = wallet
-  const looking = preview > 0n && preview <= free ? preview : 0n
-  const held = Number(wallet.shares)
   return (
     <div className="portfolio">
-      <section className="holding">
-        <div>
-          <h1>{fund.safes ? `Your ${fund.title}` : 'Your fund'}</h1>
-          <p className="big">
-            {units(wallet.shares)} <small>shares</small>
-          </p>
-          {bid && <p className="worth">{usd((wallet.shares * bid.price) / ONE)} at the best buyer’s price</p>}
-          {fund.safes && wallet.locked > 0n && (
-            <a className="safe-link" href={contractUrl(wallet.safe)} target="_blank" rel="noreferrer">
-              See your safe <Icon name="out" size={16} />
-            </a>
-          )}
-        </div>
-        <Fan
-          locked={Number(wallet.locked)}
-          total={held}
-          preview={Number(looking)}
-          label={`${units(wallet.locked)} of ${units(wallet.shares)} shares locked`}
-        >
-          <b>{units(wallet.locked + looking)}</b>
-          <span>{looking ? 'would be locked' : fund.safes ? 'in your safe' : 'locked'}</span>
-        </Fan>
-        <dl className="figures">
-          <div>
-            <dt>Dollars</dt>
-            <dd>{usd(wallet.cash)}</dd>
-          </div>
-          <div>
-            <dt>You owe</dt>
-            <dd>{usd(owed)}</dd>
-          </div>
-          <div>
-            <dt>Next deadline</dt>
-            <dd>{next ? dayTime(Number(next.deadline) * 1000) : 'None'}</dd>
-          </div>
-        </dl>
-      </section>
+      <Holding
+        account={account}
+        preview={preview > 0n && preview <= wallet.free ? preview : 0n}
+        owed={owed}
+        next={next}
+      />
       <Ticket account={account} onPreview={setPreview} />
+      {loans.length > 0 && (
+        <section className="book" id="loans">
+          <h2>Your loans</h2>
+          <Loans
+            loans={loans}
+            account={account}
+            as="borrower"
+            empty={<Empty>You have no open loans.</Empty>}
+          />
+        </section>
+      )}
       {!startedAll(account) && <Started account={account} />}
-      <section className="book" id="loans">
-        <h2>Your loans</h2>
-        <Loans loans={loans} account={account} as="borrower" empty={<Empty>You have no open loans.</Empty>} />
-      </section>
     </div>
   )
 }

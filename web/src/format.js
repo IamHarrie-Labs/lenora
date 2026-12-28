@@ -9,6 +9,13 @@ export const percent = (bps) => `${format(Number(bps) / 100, 0, 2)}%`
 export const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`
 export const day = (ms) =>
   new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+export const clockTime = (ms) =>
+  new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+/** Today, Yesterday, or the date. */
+export function dayName(ms, now = Date.now()) {
+  const same = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
+  return same(ms, now) ? 'Today' : same(ms, now - 86_400_000) ? 'Yesterday' : day(ms)
+}
 export const dayTime = (ms) =>
   new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 

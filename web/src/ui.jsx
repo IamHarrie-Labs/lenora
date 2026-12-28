@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { txUrl } from './chain.js'
-import { part, plain } from './format.js'
+import { part, plain, usd } from './format.js'
 
 export * from './format.js'
 
@@ -25,6 +25,9 @@ const SHAPES = {
   bonds: 'M3 8l7-4.500L17 8ZM5 8v6M8.300 8v6M11.700 8v6M15 8v6M3 16.500h14',
   growth: 'M3 16.500h14M4 12.500l4-4 3 3 5-6M12 5.500h4v4',
   proof: 'M3 5h14M3 5v10.500h14V5M6 8.500l2 2 3.500-3.500M6 13h8',
+  lend: 'M10 16V4M5.500 8.500 10 4l4.500 4.500',
+  buy: 'M4 6.500h12l-1 9.500H5ZM7 6.500a3 3 0 0 1 6 0',
+  activity: 'M10 3.500a6.500 6.500 0 1 0 6.500 6.500M10 6.500V10l2.500 1.800M13.500 3.500l3 0 0 3',
   docs: 'M10 5.500C8.500 4.200 6 3.900 3 4v11c3-.1 5.500.200 7 1.500 1.500-1.300 4-1.600 7-1.500V4c-3-.1-5.500.200-7 1.500ZM10 5.500v11',
 }
 export const Icon = ({ name, size = 18 }) => (
@@ -176,24 +179,27 @@ export function Field({ label, unit, value, onChange, hint, error, whole = 0n, o
         />
         <span>{unit}</span>
       </div>
-      <p id={`${id}-note`} className={error ? 'note bad' : 'note'}>
-        {error || hint}
-      </p>
+      {(error || hint !== undefined) && (
+        <p id={`${id}-note`} className={error ? 'note bad' : 'note'}>
+          {error || hint}
+        </p>
+      )}
     </div>
   )
 }
 
-export function Choices({ legend, options, value, onChange }) {
+/** One choice from a few, side by side, or as a `list` when each needs a line of its own. */
+export function Choices({ legend, options, value, onChange, list }) {
   const name = useRef(`c${Math.random().toString(36).slice(2)}`).current
   return (
-    <fieldset className="choices">
+    <fieldset className={list ? 'choices list' : 'choices'}>
       <legend>{legend}</legend>
       <div>
         {options.map((o) => (
           <label key={o.value} className={o.value === value ? 'picked' : ''}>
             <input type="radio" name={name} checked={o.value === value} onChange={() => onChange(o.value)} />
             <b>{o.title}</b>
-            <small>{o.note}</small>
+            {o.note && <small>{o.note}</small>}
           </label>
         ))}
       </div>
@@ -215,3 +221,40 @@ export function Rows({ items }) {
 }
 
 export const Empty = ({ children }) => <p className="empty">{children}</p>
+
+/** Dollars with quieter cents, for the large figures. */
+export function Money({ raw }) {
+  const [whole, cents] = usd(raw).split('.')
+  return (
+    <>
+      {whole}
+      <span className="cents">.{cents}</span>
+    </>
+  )
+}
+
+/** A few figures in one row, each with an optional note. */
+export const Stats = ({ items }) => (
+  <dl className="stats">
+    {items.filter(Boolean).map(([name, value, note]) => (
+      <div key={name}>
+        <dt>{name}</dt>
+        <dd>{value}</dd>
+        {note && <dd className="note">{note}</dd>}
+      </div>
+    ))}
+  </dl>
+)
+
+const TICKS = 48
+/** A loan's whole life as a row of ticks. The dark ones have passed and the coral ones are left. */
+export function Clock({ from, to, now }) {
+  const gone = Math.min(TICKS, Math.max(0, Math.floor(((now - from) / (to - from)) * TICKS)))
+  return (
+    <svg className="clock" viewBox={`0 0 ${TICKS * 6 - 3} 16`} preserveAspectRatio="none" aria-hidden="true">
+      {Array.from({ length: TICKS }, (_, i) => (
+        <rect key={i} className={i < gone ? '' : 'left'} x={i * 6} width="3" height="16" rx="1" />
+      ))}
+    </svg>
+  )
+}
