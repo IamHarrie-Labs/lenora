@@ -1,7 +1,8 @@
 :root {
   --mist: #e7ebed; --paper: #fbfbfa; --ink: #1d0f2b; --soft: #594d66; --line: #cbd1d6; --wash: #eff2f3;
   --coral: #e2543f; --coral-deep: #b5321f; --blush: #f6d9d1; --deep: #1a0c27; --on-deep: #e9e3ee; --deep-line: #43324f;
-  --good: #17604a; --gutter: max(24px, 5vw); --out: cubic-bezier(.2, .8, .2, 1);
+  --good: #17604a;
+  --on-ink: #fff; --ink-hover: #3a2550; --hover: #1d0f2b12; --off: #d5dade; --off-ink: #5c5566; --gutter: max(24px, 5vw); --out: cubic-bezier(.2, .8, .2, 1);
 }
 * { box-sizing: border-box; }
 html { color-scheme: light; scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: #b9c0c7 transparent; scroll-behavior: smooth; scroll-padding-top: 90px; -webkit-text-size-adjust: 100%; }
@@ -21,13 +22,45 @@ code { font: 500 .92em/1.4 ui-monospace, 'Cascadia Mono', Menlo, monospace; }
 .small { font-size: .93rem; }
 
 button { font: inherit; color: inherit; cursor: pointer; }
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border: 1px solid var(--ink); border-radius: 999px; background: var(--ink); color: #fff; font-weight: 600; text-decoration: none; transition: background-color .15s, transform .12s; }
-.button:hover { background: #3a2550; } .button:active { transform: scale(.98); }
-.button.plain { background: transparent; color: var(--ink); } .button.plain:hover { background: #1d0f2b12; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border: 1px solid var(--ink); border-radius: 999px; background: var(--ink); color: var(--on-ink); font-weight: 600; text-decoration: none; transition: background-color .15s, transform .12s; }
+.button:hover { background: var(--ink-hover); } .button:active { transform: scale(.98); }
+.button.plain { background: transparent; color: var(--ink); } .button.plain:hover { background: var(--hover); }
 .button.light { background: #fff; border-color: #fff; color: var(--ink); } .button.light:hover { background: var(--blush); }
-.button:disabled { background: #d5dade; border-color: #d5dade; color: #5c5566; cursor: not-allowed; transform: none; }
+.button:disabled { background: var(--off); border-color: var(--off); color: var(--off-ink); cursor: not-allowed; transform: none; }
 .button.wide { width: 100%; min-height: 54px; }
 .link { background: none; border: 0; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; font-size: .95rem; } .link:disabled { color: var(--soft); cursor: not-allowed; }
+
+/* The app at night. It is here so the page is dark before the app has loaded. */
+[data-look=dark] { color-scheme: dark; scrollbar-color: #55446a transparent; }
+[data-look=dark] body, [data-look=dark] .app {
+  --ink: #f3eef7;
+  --soft: #b5a8c3;
+  --on-ink: #1a0c27;
+  --ink-hover: #d9cfe3;
+  --back: #140a1e;
+  --paper: #1e122b;
+  --mist: #2a1c39;
+  --wash: #261934;
+  --line: #372946;
+  --edge: #7f6e93;
+  --hover: #ffffff17;
+  --off: #35274a;
+  --off-ink: #a598b4;
+  --coral-deep: #ff8f7a;
+  --blush: #4a2430;
+  --good: #7ad3b1;
+  --pick: #3f2e52;
+  --pick-line: #57446c;
+  --rib: #3d2d4e;
+  --rib-next: #97504c;
+  --cents: #a294b1;
+  --gone: #55445f;
+  --hint: #9486a4;
+  --badge: #ffc7b9;
+  --note: #3f2e52;
+  --shade: #0009;
+}
+html[data-look=dark], html[data-look=dark] body { background: #140a1e; }
 
 /* ---- Site ---- */
 .top { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; padding: 14px var(--gutter); }

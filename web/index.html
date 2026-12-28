@@ -11,6 +11,14 @@
 <meta property="og:image" content="https://uselenora.vercel.app/og.jpg">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
+<script>
+// The same choice as src/theme.js, made before the first paint.
+try {
+  var look = /^\/app(\/|$)/.test(location.pathname) ? localStorage.getItem('lenora.look') : 'light'
+  if (look === 'dark' || (look !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))
+    document.documentElement.dataset.look = 'dark'
+} catch (e) {}
+</script>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 </head>
 <body>

@@ -13,6 +13,7 @@ import { Pill, Profile, useName } from './Profile.jsx'
 import { Settings } from './Settings.jsx'
 import { Activity, Back, Lend } from './Desk.jsx'
 import { explain } from './terms.js'
+import { useDark } from './theme.js'
 import { Icon, Mark, TxLink, usd } from './ui.jsx'
 import { disconnect, resume } from './wallets.js'
 
@@ -145,7 +146,7 @@ function Bar({ path, account, onLeave }) {
   return (
     <header className="bar">
       <a href="/" aria-label="Lenora home">
-        <Mark height={30} />
+        <Mark dark={useDark()} height={30} />
       </a>
       <Menu label="App" path={path} items={TABS} />
       <Pill account={account} onLeave={onLeave} />

@@ -4,7 +4,8 @@ import { mainHolding } from './Funds.jsx'
 import { regainApproval } from './lenora.js'
 import { isTest, network } from './network.js'
 import { Address, Approval, Avatar, Name } from './Profile.jsx'
-import { Icon, Mark } from './ui.jsx'
+import { choose, useChoice, useDark } from './theme.js'
+import { Choices, Icon, Mark } from './ui.jsx'
 
 const Row = ({ title, children }) => (
   <div className="set-row">
@@ -17,6 +18,19 @@ const Go = ({ href, title }) => (
     <b>{title}</b>
     <Icon name="out" />
   </a>
+)
+
+const Look = () => (
+  <Choices
+    legend="Appearance"
+    options={[
+      { value: 'auto', title: 'Automatic' },
+      { value: 'light', title: 'Light' },
+      { value: 'dark', title: 'Dark' },
+    ]}
+    value={useChoice()}
+    onChange={choose}
+  />
 )
 
 const SECTIONS = [
@@ -52,6 +66,7 @@ const SECTIONS = [
             )}
           </Row>
         </div>
+        <Look />
         <button type="button" className="set-leave" onClick={onLeave}>
           <Icon name="leave" />
           Disconnect
@@ -89,7 +104,8 @@ const SECTIONS = [
 
 export function Settings({ account, open, onClose, onLeave }) {
   const box = useRef(null),
-    [at, setAt] = useState('Account')
+    [at, setAt] = useState('Account'),
+    dark = useDark()
   useEffect(() => {
     const d = box.current
     if (open && !d.open) d.showModal()
@@ -124,7 +140,7 @@ export function Settings({ account, open, onClose, onLeave }) {
                 {name}
               </button>
             ))}
-            <Mark height={24} />
+            <Mark dark={dark} height={24} />
           </nav>
           <section>
             <header>

@@ -1,11 +1,12 @@
 import '@fontsource-variable/instrument-sans/wght.css'
 import './style.css'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Home from './Home.jsx'
 import { Docs } from './Docs.jsx'
 import { Menu } from './Menu.jsx'
 import { Missing, Proof, Security } from './Pages.jsx'
+import { enterApp } from './theme.js'
 import { Mark } from './ui.jsx'
 
 const App = lazy(() => import('./App.jsx'))
@@ -98,6 +99,7 @@ function Root() {
   }, [])
   const app = APP[path],
     [Page, title] = PAGES[path] ?? [Missing, 'Not found · Lenora']
+  useLayoutEffect(() => enterApp(Boolean(app)), [app])
   useEffect(() => {
     document.title = app ? `${app} · Lenora` : title
   }, [app, title])
