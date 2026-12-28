@@ -6,8 +6,12 @@ import testnet from '../../deployments/testnet.json' with { type: 'json' }
 
 const NETWORKS = {
   testnet: {
-    label: 'Testnet', passphrase: Networks.TESTNET, rpc: 'https://soroban-testnet.stellar.org',
-    explorer: 'https://stellar.expert/explorer/testnet', friendbot: 'https://friendbot.stellar.org', horizon: 'https://horizon-testnet.stellar.org',
+    label: 'Testnet',
+    passphrase: Networks.TESTNET,
+    rpc: 'https://soroban-testnet.stellar.org',
+    explorer: 'https://stellar.expert/explorer/testnet',
+    friendbot: 'https://friendbot.stellar.org',
+    horizon: 'https://horizon-testnet.stellar.org',
     deployment: testnet,
     // Contracts the Stellar Development Foundation published for passkey accounts.
     passkeys: {
@@ -16,8 +20,12 @@ const NETWORKS = {
     },
   },
   mainnet: {
-    label: 'Mainnet', passphrase: Networks.PUBLIC, rpc: 'https://mainnet.sorobanrpc.com',
-    explorer: 'https://stellar.expert/explorer/public', friendbot: null, deployment: mainnet,
+    label: 'Mainnet',
+    passphrase: Networks.PUBLIC,
+    rpc: 'https://mainnet.sorobanrpc.com',
+    explorer: 'https://stellar.expert/explorer/public',
+    friendbot: null,
+    deployment: mainnet,
     usdcIssuer: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN',
   },
 }

@@ -43,6 +43,14 @@ impl DemoFaucet {
         RulesClient::new(e, &rules).revoke(&who, &e.current_contract_address());
     }
 
+    /// Have the issuer take back some of your own shares, to see what a loan does
+    /// when its pledged shares are gone.
+    pub fn remove_shares(e: &Env, who: Address, amount: i128) {
+        who.require_auth();
+        let fund: Address = e.storage().instance().get(&Key::Fund).unwrap();
+        RWATokenClient::new(e, &fund).burn(&who, &amount, &e.current_contract_address());
+    }
+
     /// Approve `to` and give them 1,000 test shares.
     pub fn join(e: &Env, to: Address) {
         Self::approve(e, to.clone());

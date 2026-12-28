@@ -10,22 +10,52 @@ import { Mark } from './ui.jsx'
 
 const App = lazy(() => import('./App.jsx'))
 
-const PAGES = { '/': [Home, 'Lenora: borrow without letting go'], '/proof': [Proof, 'Proof · Lenora'], '/docs': [Docs, 'Docs · Lenora'], '/security': [Security, 'Security · Lenora'], '/safety': [Security, 'Security · Lenora'] }
-const APP = { '/app': 'Portfolio', '/app/lend': 'Lend', '/app/buy': 'Buy', '/app/back': 'Buy', '/app/activity': 'Activity', '/app/profile': 'Profile' }
+const PAGES = {
+  '/': [Home, 'Lenora: borrow without letting go'],
+  '/proof': [Proof, 'Proof · Lenora'],
+  '/docs': [Docs, 'Docs · Lenora'],
+  '/security': [Security, 'Security · Lenora'],
+  '/safety': [Security, 'Security · Lenora'],
+}
+const APP = {
+  '/app': 'Portfolio',
+  '/app/lend': 'Lend',
+  '/app/buy': 'Buy',
+  '/app/back': 'Buy',
+  '/app/activity': 'Activity',
+  '/app/profile': 'Profile',
+}
 const here = () => location.pathname.replace(/\/+$/, '') || '/'
 
 function Site({ path, children }) {
   return (
     <>
       <header className="top">
-        <a href="/" aria-label="Lenora home"><Mark /></a>
-        <Menu label="Main" path={path} items={[['/', 'Home', 'home'], ['/proof', 'Proof', 'proof'], ['/docs', 'Docs', 'docs']]} />
-        <a className="button" href="/app">Open app</a>
+        <a href="/" aria-label="Lenora home">
+          <Mark />
+        </a>
+        <Menu
+          label="Main"
+          path={path}
+          items={[
+            ['/', 'Home', 'home'],
+            ['/proof', 'Proof', 'proof'],
+            ['/docs', 'Docs', 'docs'],
+          ]}
+        />
+        <a className="button" href="/app">
+          Open app
+        </a>
       </header>
       {children}
       <footer>
         <Mark dark height={40} />
-        <nav aria-label="Footer"><a href="/proof">Proof</a><a href="/security">Security</a><a href="/docs">Docs</a><a href="/app">Open app</a></nav>
+        <nav aria-label="Footer">
+          <a href="/proof">Proof</a>
+          <a href="/security">Security</a>
+          <a href="/docs">Docs</a>
+          <a href="/app">Open app</a>
+        </nav>
         <p>Borrow without letting go.</p>
       </footer>
     </>
@@ -37,25 +67,60 @@ function Root() {
   useEffect(() => {
     const go = (e) => {
       const a = e.target.closest?.('a')
-      if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin) return
+      if (
+        !a ||
+        e.defaultPrevented ||
+        e.button ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        a.target ||
+        a.origin !== location.origin
+      )
+        return
       const to = a.pathname.replace(/\/+$/, '') || '/'
       if (to === here() && a.hash) return
       e.preventDefault()
       history.pushState(null, '', a.pathname + a.hash)
       setPath(to)
-      requestAnimationFrame(() => { const t = a.hash && document.getElementById(a.hash.slice(1)); t ? t.scrollIntoView() : scrollTo({ top: 0, behavior: 'instant' }) })
+      requestAnimationFrame(() => {
+        const t = a.hash && document.getElementById(a.hash.slice(1))
+        t ? t.scrollIntoView() : scrollTo({ top: 0, behavior: 'instant' })
+      })
     }
     const back = () => setPath(here())
-    addEventListener('click', go); addEventListener('popstate', back)
-    return () => { removeEventListener('click', go); removeEventListener('popstate', back) }
+    addEventListener('click', go)
+    addEventListener('popstate', back)
+    return () => {
+      removeEventListener('click', go)
+      removeEventListener('popstate', back)
+    }
   }, [])
-  const app = APP[path], [Page, title] = PAGES[path] ?? [Missing, 'Not found · Lenora']
-  useEffect(() => { document.title = app ? `${app} · Lenora` : title }, [app, title])
+  const app = APP[path],
+    [Page, title] = PAGES[path] ?? [Missing, 'Not found · Lenora']
+  useEffect(() => {
+    document.title = app ? `${app} · Lenora` : title
+  }, [app, title])
   return (
     <>
-      <a className="skip" href="#main">Skip to content</a>
-      {app ? <Suspense fallback={<div className="loading full" />}><App path={path} /></Suspense>
-        : <Site path={path}>{path === '/' ? <main id="main"><Home /></main> : <Page />}</Site>}
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      {app ? (
+        <Suspense fallback={<div className="loading full" />}>
+          <App path={path} />
+        </Suspense>
+      ) : (
+        <Site path={path}>
+          {path === '/' ? (
+            <main id="main">
+              <Home />
+            </main>
+          ) : (
+            <Page />
+          )}
+        </Site>
+      )}
     </>
   )
 }

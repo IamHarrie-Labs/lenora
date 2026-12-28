@@ -17,14 +17,18 @@ process.env.NETWORK = rehearse ? 'testnet' : 'mainnet'
 if (!rehearse && existsSync('.env.mainnet')) process.loadEnvFile('.env.mainnet')
 
 const { Address, Keypair, Operation, StrKey, TransactionBuilder, rpc } = await import('@stellar/stellar-sdk')
-const { addr, call, contractUrl, i128, newWallet, server, str, submit, sym } = await import('../web/src/chain.js')
+const { addr, call, contractUrl, i128, newWallet, server, str, submit, sym } =
+  await import('../web/src/chain.js')
 const { network } = await import('../web/src/network.js')
 const tested = JSON.parse(readFileSync('deployments/testnet.json', 'utf8')).wasmHashes
 
 const FILE = rehearse ? 'target/rehearsal.json' : 'deployments/mainnet.json'
 const WASM = process.env.WASM_DIR ?? 'target/wasm32v1-none/release'
 const PILOT_SHARES = 1_000n * 10_000_000n
-const stop = (why) => { console.error(`\nStopped: ${why}`); process.exit(1) }
+const stop = (why) => {
+  console.error(`\nStopped: ${why}`)
+  process.exit(1)
+}
 
 const state = rehearse
   ? { network: 'testnet', contracts: { dollar: network.deployment.contracts.dollar } }
@@ -35,7 +39,11 @@ const save = () => writeFileSync(FILE, JSON.stringify(state, null, 2) + '\n')
 const { FUND, PILOT_HOLDERS = '', DEPLOYER_SECRET } = process.env
 if (FUND && !StrKey.isValidContract(FUND)) stop('FUND is not a contract address.')
 const pilot = !FUND
-const extra = rehearse ? [Keypair.random().publicKey()] : PILOT_HOLDERS.split(',').map((s) => s.trim()).filter(Boolean)
+const extra = rehearse
+  ? [Keypair.random().publicKey()]
+  : PILOT_HOLDERS.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
 if (extra.some((h) => !StrKey.isValidEd25519PublicKey(h))) stop('PILOT_HOLDERS has a wrong address.')
 if (send && !rehearse && !DEPLOYER_SECRET) stop('put DEPLOYER_SECRET in .env.mainnet first.')
 
@@ -54,8 +62,13 @@ const key = rehearse ? await newWallet() : DEPLOYER_SECRET && Keypair.fromSecret
 const payer = key?.publicKey() ?? 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN'
 let cost = 0
 for (const { name, wasm } of files) {
-  const tx = new TransactionBuilder(await server.getAccount(payer), { fee: '100', networkPassphrase: network.passphrase })
-    .addOperation(Operation.uploadContractWasm({ wasm })).setTimeout(60).build()
+  const tx = new TransactionBuilder(await server.getAccount(payer), {
+    fee: '100',
+    networkPassphrase: network.passphrase,
+  })
+    .addOperation(Operation.uploadContractWasm({ wasm }))
+    .setTimeout(60)
+    .build()
   const sim = await server.simulateTransaction(tx)
   if (rpc.Api.isSimulationError(sim)) stop(sim.error)
   const xlm = Number(sim.minResourceFee) / 1e7
@@ -88,7 +101,10 @@ async function deploy(as, name, ...constructorArgs) {
   const { wasm, hash } = files.find((f) => f.name === name)
   await once(`uploaded ${name}`, () => submit(key, Operation.uploadContractWasm({ wasm })))
   await once(`created ${name}`, async () => {
-    const { value } = await submit(key, Operation.createCustomContract({ address: new Address(payer), wasmHash: hash, constructorArgs }))
+    const { value } = await submit(
+      key,
+      Operation.createCustomContract({ address: new Address(payer), wasmHash: hash, constructorArgs }),
+    )
     done[as] = value
     state.wasmHashes = { ...state.wasmHashes, [name]: hash.toString('hex') }
   })
@@ -100,17 +116,34 @@ console.log('\nLaunching')
 const me = addr(payer)
 if (pilot) {
   await deploy('rules', 'issuer_rules', me)
-  await deploy('fund', 'fund_token', str('Lenora Pilot Fund'), str('PILOT'), me, addr(done.rules), addr(done.rules))
+  await deploy(
+    'fund',
+    'fund_token',
+    str('Lenora Pilot Fund'),
+    str('PILOT'),
+    me,
+    addr(done.rules),
+    addr(done.rules),
+  )
 } else done.fund = FUND
 await deploy('lenora', 'lenora', addr(done.fund), addr(done.dollar))
 if (pilot) {
-  await once('gave Lenora the lien role', () => call(key, done.fund, 'grant_role', addr(done.lenora), sym('lien'), me))
-  await once('let the deployer approve holders', () => call(key, done.rules, 'grant_role', me, sym('approver'), me))
+  await once('gave Lenora the lien role', () =>
+    call(key, done.fund, 'grant_role', addr(done.lenora), sym('lien'), me),
+  )
+  await once('let the deployer approve holders', () =>
+    call(key, done.rules, 'grant_role', me, sym('approver'), me),
+  )
   for (const holder of extra) {
     await once(`approved ${holder}`, () => call(key, done.rules, 'approve', addr(holder), me))
-    await once(`gave shares to ${holder}`, () => call(key, done.fund, 'mint', addr(holder), i128(PILOT_SHARES), me))
+    await once(`gave shares to ${holder}`, () =>
+      call(key, done.fund, 'mint', addr(holder), i128(PILOT_SHARES), me),
+    )
   }
-} else console.log(`\nThe fund's issuer must now run:\n  grant_role(${done.lenora}, "lien", <issuer admin>) on ${FUND}`)
+} else
+  console.log(
+    `\nThe fund's issuer must now run:\n  grant_role(${done.lenora}, "lien", <issuer admin>) on ${FUND}`,
+  )
 state.deployedAt ??= new Date().toISOString()
 save()
 console.log(`\nLenora: ${contractUrl(done.lenora)}\nSaved to ${FILE}`)

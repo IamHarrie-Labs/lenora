@@ -18,7 +18,11 @@ const DAY = 86_400n
 const firstLedger = JSON.parse(readFileSync(FILE)).firstLedger ?? (await server.getLatestLedger()).sequence
 
 async function lend() {
-  for (const [interestBps, term] of [[100, 300n], [15, 7n * DAY], [55, 30n * DAY]]) {
+  for (const [interestBps, term] of [
+    [100, 300n],
+    [15, 7n * DAY],
+    [55, 30n * DAY],
+  ]) {
     await getTestDollars(lender, POT)
     const { value } = await postOffer(lender, { cash: POT, interestBps, term })
     console.log('offer', value.n, `${interestBps / 100}% for ${term}s`)
@@ -27,7 +31,10 @@ async function lend() {
 
 async function back() {
   await call(buyer, ids.faucet, 'approve', addr(buyer.publicKey()))
-  for (const [price, feeBps] of [[9_800_000n, 50], [9_500_000n, 20]]) {
+  for (const [price, feeBps] of [
+    [9_800_000n, 50],
+    [9_500_000n, 20],
+  ]) {
     await getTestDollars(buyer, POT)
     const { value } = await postBid(buyer, { cash: POT, price, feeBps })
     console.log('bid', value.n, `$${Number(price) / 1e7} a share, ${feeBps / 100}% fee`)

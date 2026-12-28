@@ -299,31 +299,63 @@ fn a_broken_lock_blocks_new_loans() {
     );
 }
 
+/// The issuer can remove pledged shares. The buyer carries that, so the lender
+/// is still repaid in full.
 #[test]
-fn shares_the_issuer_removed_are_not_charged_to_the_buyer() {
-    let w = world();
-    let id = w.open();
-    // Leaves 40 of the 100 pledged shares.
-    w.fund.burn(&w.borrower, &(110 * ONE), &w.issuer);
-    w.pass_deadline();
-    w.lenora.settle(&id);
-    assert_eq!(w.shares(&w.buyer), 40 * ONE);
-    assert_eq!(w.lenora.credit(&w.lender), 392 * ONE / 10);
-    assert_eq!(w.lenora.credit(&w.borrower), 0);
-    assert_eq!(w.lenora.credit(&w.buyer), 588 * ONE / 10 + 49 * ONE / 100);
-    assert_eq!(w.lenora.locked(&w.borrower), 0);
+fn the_lender_is_repaid_even_if_the_issuer_removes_shares() {
+    // Shares left in the wallet, what the borrower gets, what the buyer gets back.
+    for (left, borrower, buyer) in [(95, 22, 49), (40, 0, 71), (0, 0, 71)] {
+        let w = world();
+        let id = w.open();
+        w.fund.burn(&w.borrower, &((150 - left) * ONE), &w.issuer);
+        w.pass_deadline();
+        w.lenora.settle(&id);
+        assert_eq!(w.lenora.credit(&w.lender), 909 * ONE / 10);
+        assert_eq!(w.lenora.credit(&w.borrower), borrower * ONE / 10);
+        assert_eq!(w.lenora.credit(&w.buyer), buyer * ONE / 10 + 49 * ONE / 100);
+        assert_eq!(w.shares(&w.buyer), left * ONE);
+        assert_eq!(w.lenora.loan(&id).status, Status::Defaulted);
+        assert_eq!(w.lenora.locked(&w.borrower), 0);
+    }
 }
 
+/// Even an issuer that breaks its own fund can't stop a loan from closing.
 #[test]
-fn settling_works_when_the_issuer_removed_every_share() {
+fn the_lender_is_repaid_even_if_the_fund_stops_working() {
+    let ways: [&dyn Fn(&World); 5] = [
+        &|w| w.fund.pause(&w.issuer),
+        &|w| w.fund.set_compliance(&nowhere_in(w), &w.issuer),
+        &|w| w.fund.set_identity_verifier(&nowhere_in(w), &w.issuer),
+        &|w| w.fund.set_address_frozen(&w.buyer, &true, &w.issuer),
+        &|w| w.fund.revoke_role(&w.lenora.address, &LIEN, &w.issuer),
+    ];
+    for breaks in ways {
+        let w = world();
+        let id = w.open();
+        breaks(&w);
+        w.pass_deadline();
+        w.lenora.settle(&id);
+        assert_eq!(w.lenora.withdraw(&w.lender), 909 * ONE / 10);
+    }
+}
+
+fn nowhere_in(w: &World) -> Address {
+    Address::generate(&w.e)
+}
+
+/// Moving the holder to a new wallet, as an issuer does after a lost key, takes
+/// the shares and their lock out of reach. The lender still gets everything.
+#[test]
+fn the_lender_is_repaid_even_if_the_issuer_moves_the_holder() {
     let w = world();
     let id = w.open();
-    w.fund.burn(&w.borrower, &(150 * ONE), &w.issuer);
+    let new_wallet = Address::generate(&w.e);
+    w.rules.approve(&new_wallet, &w.issuer);
+    w.fund.forced_transfer(&w.borrower, &new_wallet, &(150 * ONE), &w.issuer);
+    assert!(!w.lenora.lock_intact(&w.borrower));
     w.pass_deadline();
     w.lenora.settle(&id);
-    assert_eq!(w.lenora.credit(&w.lender), 0);
-    assert_eq!(w.lenora.credit(&w.buyer), 98 * ONE + 49 * ONE / 100);
-    assert_eq!(w.lenora.loan(&id).status, Status::Defaulted);
+    assert_eq!(w.lenora.withdraw(&w.lender), 909 * ONE / 10);
 }
 
 #[test]
@@ -548,4 +580,77 @@ fn random_histories_never_lose_or_create_cash() {
     }
     // Every status must have come up.
     assert!(seen.iter().all(|&n| n >= 20), "{seen:?}");
+}
+
+/// The strongest promise Lenora makes. Whatever the issuer does, every loan can
+/// be closed once its deadline passes, and the lender gets back every dollar.
+#[test]
+fn no_issuer_action_can_cost_the_lender_a_dollar() {
+    let mut removed = 0;
+    for seed in 1..=150u64 {
+        let w = world();
+        w.fund.mint(&w.borrower, &(1_000 * ONE), &w.issuer);
+        w.cash.drip(&w.borrower, &(5_000 * ONE));
+        let (offer, bid) = w.post();
+        let mut state = seed;
+        let mut next = |n: u64| {
+            state =
+                state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963);
+            (state >> 33) % n
+        };
+        let mut loans = std::vec::Vec::new();
+        for _ in 0..30 {
+            let part = |of: i128, n: u64| of * n as i128 / 100;
+            match next(10) {
+                0..=2 => {
+                    let shares = 1 + next(150 * ONE as u64) as i128;
+                    let principal = 1 + part(shares * 9 / 10, next(100));
+                    if let Ok(Ok(id)) =
+                        w.lenora.try_borrow(&w.borrower, &offer, &bid, &shares, &principal)
+                    {
+                        loans.push(id);
+                    }
+                }
+                3 => {
+                    let amount = part(w.shares(&w.borrower), next(101));
+                    if amount > 0 {
+                        w.fund.burn(&w.borrower, &amount, &w.issuer);
+                        removed += 1;
+                    }
+                }
+                4 => {
+                    let amount = part(w.fund.get_frozen_tokens(&w.borrower), next(101));
+                    if amount > 0 {
+                        w.fund.unfreeze_partial_tokens(&w.borrower, &amount, &w.issuer);
+                    }
+                }
+                5 => w.fund.set_address_frozen(&w.borrower, &(next(2) == 0), &w.issuer),
+                6 if next(2) == 0 => w.rules.revoke(&w.buyer, &w.issuer),
+                6 => w.rules.approve(&w.buyer, &w.issuer),
+                7 if next(2) == 0 => {
+                    let _ = w.fund.try_revoke_role(&w.lenora.address, &LIEN, &w.issuer);
+                }
+                7 => w.fund.grant_role(&w.lenora.address, &LIEN, &w.issuer),
+                8 if !loans.is_empty() => {
+                    let _ = w.lenora.try_repay(&loans[next(loans.len() as u64) as usize]);
+                }
+                _ => w.e.ledger().with_mut(|l| l.timestamp += next(TERM)),
+            }
+        }
+        w.pass_deadline();
+        let mut due = 0;
+        for id in &loans {
+            if w.lenora.loan(id).status == Status::Open {
+                w.lenora.settle(id);
+            }
+            due += w.lenora.loan(id).due;
+        }
+        assert_eq!(w.lenora.credit(&w.lender), due, "seed {seed}");
+        // Nothing is left over and nothing is missing.
+        let owed = [&w.lender, &w.buyer, &w.borrower].map(|who| w.lenora.credit(who));
+        let resting = w.lenora.offer(&offer).cash + w.lenora.bid(&bid).cash;
+        let held = w.cash.balance(&w.lenora.address);
+        assert_eq!(held, resting + owed.iter().sum::<i128>(), "seed {seed}");
+    }
+    assert!(removed >= 100, "{removed}");
 }

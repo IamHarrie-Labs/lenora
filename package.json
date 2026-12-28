@@ -14,7 +14,12 @@
     "market": "node scripts/market.js",
     "launch": "node scripts/launch.js",
     "dev": "vite web",
-    "build": "vite build web"
+    "build": "vite build web",
+    "verify": "node scripts/verify.js",
+    "market-size": "node scripts/market-size.js",
+    "test": "node --test \"web/test/*.test.js\"",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
   },
   "dependencies": {
     "@albedo-link/intent": "^0.12.0",
@@ -28,10 +33,16 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
     "vite": "^8.4.6"
   },
   "overrides": {
-    "axios": "1.23.0"
+    "axios": "1.23.0",
+    "semver": "^7.8.6"
   }
 }

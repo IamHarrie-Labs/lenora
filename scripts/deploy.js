@@ -15,9 +15,14 @@ async function deploy(name, ...constructorArgs) {
   const wasmHash = createHash('sha256').update(wasm).digest()
   wasmHashes[name] = wasmHash.toString('hex')
   await submit(issuer, Operation.uploadContractWasm({ wasm }))
-  const { value } = await submit(issuer, Operation.createCustomContract({
-    address: new Address(issuer.publicKey()), wasmHash, constructorArgs,
-  }))
+  const { value } = await submit(
+    issuer,
+    Operation.createCustomContract({
+      address: new Address(issuer.publicKey()),
+      wasmHash,
+      constructorArgs,
+    }),
+  )
   console.log(name.padEnd(13), contractUrl(value))
   return value
 }
@@ -36,11 +41,18 @@ await call(issuer, fund, 'grant_role', addr(faucet), sym('manager'), me)
 await call(issuer, rules, 'approve', addr(ordinary), me)
 await call(issuer, rules, 'grant_role', addr(faucet), sym('approver'), me)
 
-writeFileSync('deployments/testnet.json', JSON.stringify({
-  network: 'testnet',
-  deployedAt: new Date().toISOString(),
-  issuer: issuer.publicKey(),
-  contracts: { lenora, fund, dollar, rules, faucet, ordinary },
-  wasmHashes,
-}, null, 2) + '\n')
+writeFileSync(
+  'deployments/testnet.json',
+  JSON.stringify(
+    {
+      network: 'testnet',
+      deployedAt: new Date().toISOString(),
+      issuer: issuer.publicKey(),
+      contracts: { lenora, fund, dollar, rules, faucet, ordinary },
+      wasmHashes,
+    },
+    null,
+    2,
+  ) + '\n',
+)
 console.log('\nSaved to deployments/testnet.json')

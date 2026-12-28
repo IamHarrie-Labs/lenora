@@ -8,8 +8,9 @@
 //! * Repaid before the deadline, the shares unlock. Otherwise the buyer gets the
 //!   shares and the buyer's cash repays the lender.
 //!
-//! A loan opens only if the buyer's locked cash covers everything owed, and a
-//! default depends only on the clock. There is no price feed.
+//! A loan opens only if the buyer's locked cash covers everything owed, and that
+//! cash repays the lender in full even if the issuer has since removed the
+//! shares. A default depends only on the clock. There is no price feed.
 //!
 //! One deployment serves one fund and one cash token.
 #![no_std]
@@ -189,7 +190,7 @@ pub struct SharesUnlocked {
 pub struct LoanDefaulted {
     #[topic]
     pub id: Id,
-    /// Shares the buyer paid for.
+    /// Pledged shares that were still there for the buyer.
     pub shares: i128,
     pub paid_to_lender: i128,
     pub surplus_to_borrower: i128,
@@ -386,10 +387,12 @@ impl Lenora {
 
     /// Close an overdue loan. Anyone can call this.
     ///
-    /// The buyer pays the fixed price for every pledged share still in the
-    /// borrower's wallet. The lender is repaid first and the borrower gets the
-    /// rest. If the issuer removed some of the shares, the buyer doesn't pay for
-    /// them, so that loss falls on the lender.
+    /// The lender is always repaid in full from the buyer's locked cash. The
+    /// buyer gets every pledged share still in the borrower's wallet, and the
+    /// borrower gets whatever those shares are worth above the debt.
+    ///
+    /// If the issuer removed some of the shares, the buyer carries that loss. It
+    /// is never more than the debt, and the buyer's fee is the price of it.
     pub fn settle(e: &Env, loan_id: Id) {
         let mut loan = Self::loan(e, loan_id.clone());
         require_open(e, &loan);
@@ -399,13 +402,14 @@ impl Lenora {
 
         let fund = fund_client(e);
         let shares = loan.shares.min(shares_in_wallet(e, &loan.borrower));
-        let paid = shares * loan.price / PRICE_SCALE;
-        let to_lender = paid.min(loan.due);
-        let to_borrower = paid - to_lender;
+        let worth = shares * loan.price / PRICE_SCALE;
+        // `borrow` made sure that `cover` is at least `due`.
+        let to_lender = loan.due;
+        let to_borrower = (worth - loan.due).max(0);
 
         add_credit(e, &loan.lender, to_lender);
         add_credit(e, &loan.borrower, to_borrower);
-        add_credit(e, &loan.buyer, loan.cover - paid);
+        add_credit(e, &loan.buyer, loan.cover - to_lender - to_borrower);
 
         let frozen_before = fund.get_frozen_tokens(&loan.borrower);
         let delivered = shares == 0

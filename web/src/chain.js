@@ -1,7 +1,16 @@
 // Talks to Stellar. Used by the website, the demo and the deploy script.
 import {
-  Account, Address, Asset, Keypair, Operation, TransactionBuilder,
-  StrKey, nativeToScVal, rpc, scValToNative, xdr,
+  Account,
+  Address,
+  Asset,
+  Keypair,
+  Operation,
+  TransactionBuilder,
+  StrKey,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+  xdr,
 } from '@stellar/stellar-sdk'
 import { network } from './network.js'
 
@@ -55,7 +64,13 @@ export const exists = (address) =>
   (StrKey.isValidContract(address)
     ? server.getContractData(address, xdr.ScVal.scvLedgerKeyContractInstance())
     : server.getAccount(address)
-  ).then(() => true, (e) => { if (/not found/i.test(e.message)) return false; throw e })
+  ).then(
+    () => true,
+    (e) => {
+      if (/not found/i.test(e.message)) return false
+      throw e
+    },
+  )
 
 const builder = (account) =>
   new TransactionBuilder(account, { fee: FEE, networkPassphrase: network.passphrase }).setTimeout(180)
@@ -80,7 +95,10 @@ async function dryRun(tx) {
   for (let attempt = 1; ; attempt++) {
     const sim = await server.simulateTransaction(tx).catch((e) => ({ thrown: e }))
     const trouble = sim.thrown ? `${sim.thrown.message} ${sim.thrown.response?.status ?? ''}` : sim.error
-    if (trouble && BUSY.test(trouble) && attempt < 7) { await sleep(500 * attempt + Math.random() * 500); continue }
+    if (trouble && BUSY.test(trouble) && attempt < 7) {
+      await sleep(500 * attempt + Math.random() * 500)
+      continue
+    }
     if (sim.thrown) throw sim.thrown
     return sim
   }
@@ -125,7 +143,9 @@ export async function submit(key, op, { spareWriteBytes = 0 } = {}) {
   const sender = key.feePayer ? await key.feePayer() : key
   let approved = !key.authorize
   for (let attempt = 1; ; attempt++) {
-    const tx = builder(await server.getAccount(sender.publicKey())).addOperation(op).build()
+    const tx = builder(await server.getAccount(sender.publicKey()))
+      .addOperation(op)
+      .build()
     const sim = await dryRun(tx)
     if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
     const asks = approved ? [] : sim.result.auth
@@ -140,7 +160,11 @@ export async function submit(key, op, { spareWriteBytes = 0 } = {}) {
     if (spareWriteBytes) allowMoreWrites(sim, spareWriteBytes)
     const { hash, result } = await sendAndWait(rpc.assembleTransaction(tx, sim).build(), sender)
     if (result.status === 'SUCCESS') {
-      return { hash, ledger: result.ledger, value: result.returnValue ? scValToNative(result.returnValue) : undefined }
+      return {
+        hash,
+        ledger: result.ledger,
+        value: result.returnValue ? scValToNative(result.returnValue) : undefined,
+      }
     }
     if (result.status !== 'FAILED' || attempt === 4) {
       throw new CallError(`Transaction ${result.status}`, hash)
@@ -151,7 +175,8 @@ export async function submit(key, op, { spareWriteBytes = 0 } = {}) {
 /** Mainnet only: let this wallet hold USDC, which is a classic Stellar asset. */
 export async function addDollar(key) {
   const tx = builder(await server.getAccount(key.publicKey()))
-    .addOperation(Operation.changeTrust({ asset: new Asset('USDC', network.usdcIssuer) })).build()
+    .addOperation(Operation.changeTrust({ asset: new Asset('USDC', network.usdcIssuer) }))
+    .build()
   const { hash, result } = await sendAndWait(tx, key)
   if (result.status !== 'SUCCESS') throw new CallError(`Transaction ${result.status}`, hash)
   return { hash }
@@ -163,7 +188,9 @@ const NOBODY = StrKey.encodeEd25519PublicKey(new Uint8Array(32))
 
 /** Read from a contract without a transaction, so it doesn't matter who asks. */
 export async function read(contract, fn, ...args) {
-  const tx = builder(new Account(NOBODY, '0')).addOperation(invokeOp(contract, fn, args)).build()
+  const tx = builder(new Account(NOBODY, '0'))
+    .addOperation(invokeOp(contract, fn, args))
+    .build()
   const sim = await dryRun(tx)
   if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
   return scValToNative(sim.result.retval)
@@ -181,7 +208,9 @@ export async function submitTransferAnyway(key, token, to, amount) {
   const from = key.publicKey()
   const args = (n) => [addr(from), addr(to), i128(n)]
   const account = await server.getAccount(from)
-  const probe = builder(account).addOperation(invokeOp(token, 'transfer', args(1n))).build()
+  const probe = builder(account)
+    .addOperation(invokeOp(token, 'transfer', args(1n)))
+    .build()
   const sim = await dryRun(probe)
   if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
 
@@ -220,18 +249,24 @@ async function sendDoomed(tx, key) {
  * `like.who` instead of `who`.
  */
 export async function submitRefused(key, op, { like, who }) {
-  const probe = builder(await server.getAccount(like.who)).addOperation(like.op).build()
+  const probe = builder(await server.getAccount(like.who))
+    .addOperation(like.op)
+    .build()
   const sim = await dryRun(probe)
   if (rpc.Api.isSimulationError(sim)) throw new CallError(sim.error)
-  const hex = (account) => [...Keypair.fromPublicKey(account).rawPublicKey()]
-    .map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  const hex = (account) =>
+    [...Keypair.fromPublicKey(account).rawPublicKey()]
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('')
   const swap = (keys) => [...new Set(keys.map((k) => k.toXDR('hex').replaceAll(hex(like.who), hex(who))))]
   const write = swap(sim.transactionData.getReadWrite())
   const read = swap(sim.transactionData.getReadOnly()).filter((k) => !write.includes(k))
   const keys = (list) => list.map((k) => xdr.LedgerKey.fromXDR(k, 'hex'))
   sim.transactionData.setFootprint(keys(read), keys(write))
   const tx = builder(await server.getAccount(key.publicKey()))
-    .addOperation(op).setSorobanData(sim.transactionData.build()).build()
+    .addOperation(op)
+    .setSorobanData(sim.transactionData.build())
+    .build()
   return sendDoomed(tx, key)
 }
 

@@ -1,0 +1,13 @@
+# Code only. Words, generated files and the hand-tuned stylesheet stay as written.
+*.md
+*.css
+*.html
+*.json
+*.yml
+target/
+dist/
+demo-video/
+handoff/
+brand/
+.vercel/
+.claude/

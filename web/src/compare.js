@@ -1,8 +1,20 @@
 // The same missed loan, twice: with an ordinary lender and with Lenora.
 import { ledgerTime } from './chain.js'
 import {
-  NOT_APPROVED, ONE, balances, borrow, getLoan, ordinaryBorrow, ordinaryClaim, ordinaryLend,
-  postBid, postOffer, quote, setUpPeople, settle, withdraw,
+  NOT_APPROVED,
+  ONE,
+  balances,
+  borrow,
+  getLoan,
+  ordinaryBorrow,
+  ordinaryClaim,
+  ordinaryLend,
+  postBid,
+  postOffer,
+  quote,
+  setUpPeople,
+  settle,
+  withdraw,
 } from './lenora.js'
 
 const TERMS = { interestBps: 100, feeBps: 50, price: (98n * ONE) / 100n }
@@ -38,7 +50,8 @@ export async function compareLoans(onStep) {
   onStep('Closing both loans…')
   const before = await balances(lenderId)
   const claim = await ordinaryClaim(lender, borrower, lent.value)
-  if (!claim.refused || claim.code !== NOT_APPROVED) throw new Error('The ordinary claim ended in an unexpected way.')
+  if (!claim.refused || claim.code !== NOT_APPROVED)
+    throw new Error('The ordinary claim ended in an unexpected way.')
   const afterClaim = await balances(lenderId)
   const closed = await settle(lender, locked.value)
   const collected = await withdraw(lender)
@@ -46,12 +59,18 @@ export async function compareLoans(onStep) {
 
   return {
     ordinary: {
-      left, paid: afterClaim.cash - before.cash,
-      openHash: handedOver.hash, closeHash: claim.hash,
+      left,
+      paid: afterClaim.cash - before.cash,
+      openHash: handedOver.hash,
+      closeHash: claim.hash,
     },
     lenora: {
-      kept, paid: lenderEnd.cash - afterClaim.cash, delivered: buyerEnd.shares,
-      openHash: locked.hash, closeHash: closed.hash, paidHash: collected.hash,
+      kept,
+      paid: lenderEnd.cash - afterClaim.cash,
+      delivered: buyerEnd.shares,
+      openHash: locked.hash,
+      closeHash: closed.hash,
+      paidHash: collected.hash,
     },
   }
 }

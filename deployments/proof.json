@@ -1,0 +1,51 @@
+{
+  "at": "2026-12-28T14:45:22.607Z",
+  "transactions": [
+    {
+      "claim": "One signature locks the shares and delivers the dollars",
+      "hash": "d71f0f7c8d6956774ca076ff34cae0cc80754a9ac73f4ba18c0d5dfaffe96b88"
+    },
+    {
+      "claim": "A locked share can't be moved, so this transfer was refused",
+      "hash": "ded426588a575593e5bdd2747d265730a3303e4e0218b77198ed187edddaeb83",
+      "refused": true
+    },
+    {
+      "claim": "Repaying unlocks every share",
+      "hash": "8fbfefae6dfa25759b243c25add159e6800b08518c13213e27e9b50c62e4a64f"
+    },
+    {
+      "claim": "The issuer takes back every share pledged for a loan",
+      "hash": "bef8f3d2c26318690c74fea2ca2c8ba25c19efa7b1b6e4f062041aaaa7fd2fa6"
+    },
+    {
+      "claim": "An ordinary lender is refused the shares and gets nothing",
+      "hash": "d9be64ec4233f90a3f43d3d35bd85a81c21a80c69810ced42bb30648d70bfa72",
+      "refused": true
+    },
+    {
+      "claim": "After the deadline, the approved buyer gets the shares",
+      "hash": "dbd3dc503fc81470b848ad79bab9325f31c4e7284667d1717a52b1247efa6b05"
+    },
+    {
+      "claim": "With every pledged share gone, the lender is still repaid in full",
+      "hash": "8ef7b9a23d67fe14ddcbeff13b828a249067dfdbabd7a0799ad2ba733d06afcb"
+    },
+    {
+      "claim": "A buyer who lost approval doesn't hold up the lender",
+      "hash": "5fe2bfe751371c6bb36ca0f19a31611b5e261ad3d56d755918933babf59d6ca7"
+    },
+    {
+      "claim": "The lender collects all four loans in full, without ever being approved",
+      "hash": "4daa07f02972ae41ecfc9127daeef84d7ee1e6501c599179b23d0879bacbfc99"
+    },
+    {
+      "claim": "The shares are delivered once the buyer is approved again",
+      "hash": "43a6773ce32f622e368a5082d529182deb0e556b8b55c6e938ec4cbe97169f2c"
+    },
+    {
+      "claim": "Shares that were never pledged stay free",
+      "hash": "e4e754768641a5e851b7953dde53e03f1c3a30c7352da4c7d29d1dc1514baaad"
+    }
+  ]
+}

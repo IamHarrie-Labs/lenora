@@ -19,25 +19,38 @@ const OWNER_RULE = 0
  * again, and checks the passkey is the account's current key.
  */
 class Storage extends IndexedDBStorage {
-  async get(credentialId) { return await super.get(credentialId) ?? lookUp(credentialId).catch(() => null) }
+  async get(credentialId) {
+    return (await super.get(credentialId)) ?? lookUp(credentialId).catch(() => null)
+  }
 }
 
 const hexOf = (bytes) => xdr.encodeBytes(bytes, 'hex')
-const fromBase64Url = (text) => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+const fromBase64Url = (text) =>
+  Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
 
 /** A public service maps the passkey to its account and ledger. Stellar's history has the transaction. */
 async function lookUp(credentialId) {
   const account = (await kit.discoverContractsByCredential(credentialId))?.find((c) => c.derived_address)
   if (!account) return null
-  const ledger = account.first_seen_ledger, salt = hexOf(hash(fromBase64Url(credentialId)))
+  const ledger = account.first_seen_ledger,
+    salt = hexOf(hash(fromBase64Url(credentialId)))
   let next = `${network.horizon}/ledgers/${ledger}/transactions?limit=200`
   while (next) {
-    const { _embedded: { records }, _links } = await (await fetch(next)).json()
-    const created = records.find((r) => xdr.TransactionEnvelope.fromXDR(r.envelope_xdr, 'base64').toXDR('hex').includes(salt))
+    const {
+      _embedded: { records },
+      _links,
+    } = await (await fetch(next)).json()
+    const created = records.find((r) =>
+      xdr.TransactionEnvelope.fromXDR(r.envelope_xdr, 'base64').toXDR('hex').includes(salt),
+    )
     if (created) {
       return {
-        credentialId, contractId: account.contract_id, createdAt: Date.parse(created.created_at),
-        birthWasmHash: network.passkeys.accountWasmHash, creationTransactionHash: created.hash, creationLedger: ledger,
+        credentialId,
+        contractId: account.contract_id,
+        createdAt: Date.parse(created.created_at),
+        birthWasmHash: network.passkeys.accountWasmHash,
+        creationTransactionHash: created.hash,
+        creationLedger: ledger,
       }
     }
     next = records.length ? _links.next.href : null
@@ -47,8 +60,11 @@ async function lookUp(credentialId) {
 
 const storage = new Storage()
 const kit = new SmartAccountKit({
-  rpcUrl: network.rpc, networkPassphrase: network.passphrase, rpName: 'Lenora',
-  storage, ...network.passkeys,
+  rpcUrl: network.rpc,
+  networkPassphrase: network.passphrase,
+  rpName: 'Lenora',
+  storage,
+  ...network.passkeys,
 })
 
 /**
@@ -67,7 +83,10 @@ export function feePayer() {
     const key = await newWallet()
     localStorage.setItem(PAYER, key.secret())
     return key
-  })().catch((e) => { payer = null; throw e })
+  })().catch((e) => {
+    payer = null
+    throw e
+  })
   return payer
 }
 
@@ -75,7 +94,8 @@ export function feePayer() {
 export async function createAccount() {
   feePayer().catch(() => {}) // a head start; openAccount asks again and reports any trouble
   const { contractId, credentialId, relayerPayload } = await kit.createWallet('Lenora', 'Lenora', {
-    autoSubmit: false, authenticatorSelection: { residentKey: 'required' },
+    autoSubmit: false,
+    authenticatorSelection: { residentKey: 'required' },
   })
   return { address: contractId, credentialId, creation: relayerPayload }
 }
@@ -84,12 +104,18 @@ export async function createAccount() {
 export async function openAccount({ credentialId, creation }) {
   const func = xdr.HostFunction.fromXDR(creation.func, 'base64')
   const auth = creation.auth.map((a) => xdr.SorobanAuthorizationEntry.fromXDR(a, 'base64'))
-  const { hash: created, ledger } = await submit(await feePayer(), Operation.invokeHostFunction({ func, auth }))
+  const { hash: created, ledger } = await submit(
+    await feePayer(),
+    Operation.invokeHostFunction({ func, auth }),
+  )
   // The kit checks how an account began before it signs for it. Keep that record here.
   const { constructorArgs } = func.createContractV2
   await storage.update(credentialId, {
-    deploymentStatus: 'deployed', birthWasmHash: network.passkeys.accountWasmHash,
-    creationTransactionHash: created, deploymentTransactionHash: created, creationLedger: ledger,
+    deploymentStatus: 'deployed',
+    birthWasmHash: network.passkeys.accountWasmHash,
+    creationTransactionHash: created,
+    deploymentTransactionHash: created,
+    creationLedger: ledger,
     birthConstructorArgsHash: hexOf(hash(xdr.ScVal.scvVec(constructorArgs).toXDR())),
   })
 }
@@ -99,8 +125,10 @@ export async function signIn() {
     const { contractId, credentialId } = await kit.connectWallet({ fresh: true })
     return { address: contractId, credentialId }
   } catch (e) {
-    if (/not found on-chain/i.test(e.message)) throw new Error('There’s no Lenora account for that passkey yet. Create one first.')
-    if (/provenance/i.test(e.name + e.message)) throw new Error('We couldn’t load that account just now. Try again in a moment.')
+    if (/not found on-chain/i.test(e.message))
+      throw new Error('There’s no Lenora account for that passkey yet. Create one first.', { cause: e })
+    if (/provenance/i.test(e.name + e.message))
+      throw new Error('We couldn’t load that account just now. Try again in a moment.', { cause: e })
     throw e
   }
 }
@@ -109,7 +137,9 @@ let opening
 /** Load the account's rules, so it is ready to sign. Asks the person nothing on a device they've used. */
 export function open({ address, credentialId }) {
   if (kit.contractId === address) return Promise.resolve()
-  opening ??= kit.connectWallet({ contractId: address, credentialId }).finally(() => { opening = null })
+  opening ??= kit.connectWallet({ contractId: address, credentialId }).finally(() => {
+    opening = null
+  })
   return opening
 }
 

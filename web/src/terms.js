@@ -1,5 +1,5 @@
 // Picks the best live terms and turns contract errors into plain words.
-import { quote } from './lenora.js'
+import { quote } from './money.js'
 
 const BPS = 10_000n
 
@@ -8,7 +8,17 @@ export function mostFor(shares, offer, bid) {
   if (!offer || !bid || !shares || shares <= 0n) return 0n
   const cover = (shares * bid.price) / 10_000_000n
   let most = (cover * BPS) / (BPS + BigInt(offer.interest_bps))
-  while (most > 0n && !quote({ shares, principal: most, interestBps: offer.interest_bps, price: bid.price, feeBps: bid.fee_bps }).covered) most -= 1n
+  while (
+    most > 0n &&
+    !quote({
+      shares,
+      principal: most,
+      interestBps: offer.interest_bps,
+      price: bid.price,
+      feeBps: bid.fee_bps,
+    }).covered
+  )
+    most -= 1n
   return most < offer.cash ? most : offer.cash
 }
 
@@ -21,7 +31,12 @@ export function lengths(offers, me) {
   for (const o of offers) {
     if (o.cash <= 0n || o.lender === me) continue
     const has = best.get(o.term_secs)
-    if (!has || o.interest_bps < has.interest_bps || (o.interest_bps === has.interest_bps && o.cash > has.cash)) best.set(o.term_secs, o)
+    if (
+      !has ||
+      o.interest_bps < has.interest_bps ||
+      (o.interest_bps === has.interest_bps && o.cash > has.cash)
+    )
+      best.set(o.term_secs, o)
   }
   return [...best.values()].sort((a, b) => Number(a.term_secs - b.term_secs))
 }
@@ -32,12 +47,13 @@ export function buyers(bids, me) {
   for (const b of bids) {
     if (b.cash <= 0n || b.buyer === me) continue
     const has = best.get(b.price)
-    if (!has || b.fee_bps < has.fee_bps || (b.fee_bps === has.fee_bps && b.cash > has.cash)) best.set(b.price, b)
+    if (!has || b.fee_bps < has.fee_bps || (b.fee_bps === has.fee_bps && b.cash > has.cash))
+      best.set(b.price, b)
   }
   return [...best.values()].sort((a, b) => Number(b.price - a.price)).slice(0, 3)
 }
 
-const REASONS = {
+export const REASONS = {
   5: 'Someone borrowed from this offer first. Choose a smaller amount.',
   6: 'This buyer has less cash free now. Lock fewer shares or pick another buyer.',
   7: 'The buyer’s price doesn’t cover this much. Borrow less.',
@@ -56,10 +72,15 @@ const REASONS = {
 export function explain(error) {
   if (REASONS[error?.code]) return REASONS[error.code]
   const text = String(error?.message ?? error)
-  if (error?.name === 'NotAllowedError' || /timed out or was not allowed/i.test(text)) return 'The passkey wasn’t confirmed. Nothing was sent.'
-  if (/declin|reject|denied|cancel|closed/i.test(text) && !/network rejected/i.test(text)) return 'You cancelled in your wallet. Nothing was sent.'
-  if (/insufficient|balance is not sufficient|Error\(Contract, #100\)/i.test(text)) return 'This wallet doesn’t hold enough for that.'
-  if (/queue full|retry later|too many requests/i.test(text)) return 'Stellar is busy right now. Nothing was sent. Try again in a moment.'
-  if (/fetch|network ?error|timeout/i.test(text)) return 'Stellar didn’t answer. Check your connection and try again.'
+  if (error?.name === 'NotAllowedError' || /timed out or was not allowed/i.test(text))
+    return 'The passkey wasn’t confirmed. Nothing was sent.'
+  if (/declin|reject|denied|cancel|closed/i.test(text) && !/network rejected/i.test(text))
+    return 'You cancelled in your wallet. Nothing was sent.'
+  if (/insufficient|balance is not sufficient|Error\(Contract, #100\)/i.test(text))
+    return 'This wallet doesn’t hold enough for that.'
+  if (/queue full|retry later|too many requests/i.test(text))
+    return 'Stellar is busy right now. Nothing was sent. Try again in a moment.'
+  if (/fetch|network ?error|timeout/i.test(text))
+    return 'Stellar didn’t answer. Check your connection and try again.'
   return text.length < 160 ? text : 'The network refused this transaction. Nothing changed.'
 }
