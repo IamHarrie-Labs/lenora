@@ -113,10 +113,7 @@ export function Lend({ account }) {
     <div className="desk">
       <div className="desk-head">
         <h1>Lend</h1>
-        <p>
-          You earn fixed interest, and a buyer’s cash is locked to repay you before yours goes out. You can
-          take back whatever isn’t borrowed at any time.
-        </p>
+        <p>You earn fixed interest, and a buyer’s cash is locked to repay you.</p>
         {(waiting > 0n || open.length > 0) && (
           <Stats
             items={[
@@ -136,7 +133,6 @@ export function Lend({ account }) {
           value={cashText}
           onChange={setCash}
           error={cashError}
-          hint={`${usd(wallet.cash)} available`}
           whole={wallet.cash}
         />
         <Field
@@ -159,7 +155,6 @@ export function Lend({ account }) {
         <Rows
           items={[
             ['As a yearly rate', length < DAY ? 'Too short to say' : rateError ? '0%' : yearly(bps, length)],
-            ['You get back', usd(good ? cash + earn : 0n)],
             ['You earn if all of it is borrowed', usd(earn), true],
           ]}
         />
@@ -252,10 +247,7 @@ export function Back({ account }) {
     <div className="desk">
       <div className="desk-head">
         <h1>Buy</h1>
-        <p>
-          Your cash covers other people’s loans, and you earn a fee on each one. If a loan isn’t repaid, you
-          buy its shares at the price you set. You can take back cash that isn’t covering a loan at any time.
-        </p>
+        <p>You earn a fee for covering loans. If one isn’t repaid, you buy its shares at your price.</p>
         {(waiting > 0n || open.length > 0) && (
           <Stats
             items={[
@@ -312,7 +304,6 @@ export function Back({ account }) {
           value={cashText}
           onChange={setCash}
           error={cashError}
-          hint={`${usd(wallet.cash)} available`}
           whole={wallet.cash}
         />
         <Field
@@ -380,15 +371,10 @@ export function Back({ account }) {
 
 /** What happened, the detail, the amount, and an icon. */
 const SAY = {
-  offer_posted: (d) => ['Offer posted', 'Ready for borrowers', d.cash, 'lend'],
+  offer_posted: (d) => ['Offer posted', null, d.cash, 'lend'],
   bid_posted: (d) => ['Bid posted', `Buying at ${usd(d.price)} a share`, d.cash, 'buy'],
   loan_opened: (d, unit) => ['Loan opened', `Against ${units(d.shares)} ${unit}`, d.principal, 'shell'],
-  loan_repaid: (d, unit, loan) => [
-    'Loan repaid',
-    d.unlocked ? 'Shares unlocked' : 'Waiting to unlock',
-    loan?.due,
-    'check',
-  ],
+  loan_repaid: (d, unit, loan) => ['Loan repaid', !d.unlocked && 'Waiting to unlock', loan?.due, 'check'],
   shares_unlocked: (d, unit, loan) => [
     'Shares unlocked',
     loan && `${units(loan.shares)} ${unit}`,
@@ -420,8 +406,7 @@ export function Activity({ account }) {
   return (
     <div className="desk one">
       <div className="desk-head">
-        <h1>Activity</h1>
-        <p>Your last week, from Stellar’s public record.</p>
+        <h1>Last seven days</h1>
       </div>
       {!days.length && (
         <section className="book">
@@ -445,7 +430,7 @@ export function Activity({ account }) {
                     <Icon name={icon ?? 'activity'} />
                     <span>
                       <b>{what}</b>
-                      <small>{detail}</small>
+                      {detail && <small>{detail}</small>}
                     </span>
                     <b>{amount > 0n && usd(amount)}</b>
                     <time dateTime={new Date(e.at).toISOString()}>{clockTime(e.at)}</time>

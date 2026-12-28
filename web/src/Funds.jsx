@@ -42,13 +42,13 @@ export function FundPicker({ account }) {
             <Icon name={f.icon} size={20} />
             <span>
               <b>{f.title}</b>
-              <small>{f.about}</small>
+              {f.about && <small>{f.about}</small>}
             </span>
             <em>{holdings?.[f.id] ? units(holdings[f.id].shares) : ''}</em>
           </label>
         ))}
       </fieldset>
-      <p className="funds-note">{fund.about}</p>
+      {fund.about && <p className="funds-note">{fund.about}</p>}
     </>
   )
 }
@@ -62,10 +62,7 @@ export function GetFund({ account }) {
     <section className="collect">
       <p>
         {isTest ? (
-          <>
-            <b>Try {fund.title}.</b> We’ll send 1,000 test shares to this wallet
-            {add ? ', after you sign once to say it may hold them.' : '.'}
-          </>
+          <>Try it with 1,000 test shares.</>
         ) : (
           <>This wallet can’t hold {fund.title} yet. Adding it sets aside 0.5 XLM.</>
         )}

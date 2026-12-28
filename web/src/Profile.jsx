@@ -152,9 +152,6 @@ export function Started({ account }) {
     <section className="started">
       <header>
         <h2>Getting started</h2>
-        <span>
-          {steps.filter(([, ok]) => ok).length} of {steps.length} done
-        </span>
       </header>
       <ol>
         {steps.map(([title, ok, href]) => (

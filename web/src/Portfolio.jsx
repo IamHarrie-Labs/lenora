@@ -241,7 +241,6 @@ function Ticket({ account, onPreview }) {
         value={sharesText}
         onChange={change}
         error={sharesError}
-        hint={`${units(free)} free`}
         whole={free}
       />
       <Field
@@ -251,7 +250,6 @@ function Ticket({ account, onPreview }) {
         value={cashText}
         onChange={setCash}
         error={cashError}
-        hint={shares > 0n && !sharesError ? `Up to ${usd(most)}` : ''}
         onMax={most > 0n && !sharesError ? () => setCash(wholeCents(most)) : null}
       />
       <Choices
@@ -290,11 +288,7 @@ function Ticket({ account, onPreview }) {
       <button className="button wide" disabled={!good || tiny || !enoughCover || Boolean(busy)}>
         {busy ?? (q && !tiny ? `Lock ${units(shares)} ${fund.unit} and borrow ${usd(cash)}` : 'Borrow')}
       </button>
-      <p className="note">
-        {fund.safes
-          ? `Your ${fund.unit} waits in a safe of your own until you repay.`
-          : 'Your shares stay in your wallet, locked, until you repay.'}
-      </p>
+      {fund.safes && <p className="note">Your {fund.unit} waits in a safe of your own until you repay.</p>}
     </form>
   )
 }
@@ -310,13 +304,7 @@ function Holding({ account, preview, owed, next }) {
       ? ['You can borrow up to', 0n, `This wallet holds no ${fund.title} yet.`]
       : free <= 0n
         ? ['You owe', owed, `All ${units(shares)} ${fund.unit} are locked until you repay.`]
-        : [
-            'You can borrow up to',
-            most,
-            bid
-              ? `Against ${units(free)} free ${fund.unit}, at ${usd(bid.price)} each.`
-              : `You hold ${units(free)} free ${fund.unit}. No buyer has cash ready.`,
-          ]
+        : ['You can borrow up to', most, !bid && 'No buyer has cash ready.']
   return (
     <section className="holding">
       <div>
@@ -324,7 +312,7 @@ function Holding({ account, preview, owed, next }) {
         <p className="big">
           <Money raw={amount} />
         </p>
-        <p className="worth">{note}</p>
+        {note && <p className="worth">{note}</p>}
         {fund.safes && locked > 0n && (
           <a className="safe-link" href={contractUrl(wallet.safe)} target="_blank" rel="noreferrer">
             See your safe <Icon name="out" size={16} />

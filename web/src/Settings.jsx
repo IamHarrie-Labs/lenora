@@ -1,27 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { Contracts } from './Docs.jsx'
-import { mainFund } from './funds.js'
 import { mainHolding } from './Funds.jsx'
 import { regainApproval } from './lenora.js'
 import { isTest, network } from './network.js'
 import { Address, Approval, Avatar, Name } from './Profile.jsx'
 import { Icon, Mark } from './ui.jsx'
 
-const Row = ({ title, note, children }) => (
+const Row = ({ title, children }) => (
   <div className="set-row">
-    <div>
-      <b>{title}</b>
-      {note && <small>{note}</small>}
-    </div>
+    <b>{title}</b>
     <div>{children}</div>
   </div>
 )
-const Go = ({ href, title, note }) => (
+const Go = ({ href, title }) => (
   <a className="set-row" href={href} target="_blank">
-    <div>
-      <b>{title}</b>
-      <small>{note}</small>
-    </div>
+    <b>{title}</b>
     <Icon name="out" />
   </a>
 )
@@ -43,10 +36,7 @@ const SECTIONS = [
           <Row title="Signed in with">
             <span>{account.signer.name}</span>
           </Row>
-          <Row
-            title="Fund approval"
-            note={`The issuer of ${mainFund.title} decides who may hold its shares.`}
-          >
+          <Row title="Fund approval">
             {isTest && account.wallet && !mainHolding(account).approved && !account.settingUp ? (
               <button
                 type="button"
@@ -75,7 +65,7 @@ const SECTIONS = [
     () => (
       <>
         <div className="set-group">
-          <Row title="Network" note="Lenora reads and writes Stellar’s public ledger directly.">
+          <Row title="Network">
             <span>{network.label}</span>
           </Row>
         </div>
@@ -89,9 +79,9 @@ const SECTIONS = [
     'help',
     () => (
       <div className="set-group">
-        <Go href="/docs" title="Docs" note="How borrowing, lending and buying work" />
-        <Go href="/security" title="Security" note="How your shares and money are protected" />
-        <Go href="/proof" title="Proof" note="Two unpaid loans, side by side" />
+        <Go href="/docs" title="Docs" />
+        <Go href="/security" title="Security" />
+        <Go href="/proof" title="Proof" />
       </div>
     ),
   ],

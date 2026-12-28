@@ -123,7 +123,7 @@ html:has(.app), body:has(.app) { background: #f5f5f6; }
 
 /* Forms */
 .ticket > h2 { margin-bottom: 12px; }
-.field { margin-bottom: 8px; }
+.field { margin-bottom: 16px; }
 .field label, legend { padding: 0; font-weight: 600; }
 .field-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
 .parts { display: flex; margin-right: -8px; }
@@ -136,8 +136,7 @@ html:has(.app), body:has(.app) { background: #f5f5f6; }
 .box input:focus { outline: none; }
 .box input::placeholder { color: #8b8593; }
 .box span { padding: 0 12px 0 8px; color: var(--soft); }
-.field:not(:has(.note)) { margin-bottom: 16px; }
-.field .note { min-height: 20px; margin-top: 4px; }
+.field .note { margin-top: 4px; }
 .ticket .rows { margin-bottom: 12px; }
 .ticket .rows > div { align-items: baseline; padding: 6px 0; }
 .ticket .rows .strong dd { font-size: var(--t-title); }
@@ -188,7 +187,6 @@ html:has(.app), body:has(.app) { background: #f5f5f6; }
 .badge { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 6px; background: var(--blush); color: #8c2415; font-size: var(--t-small); font-weight: 500; white-space: nowrap; }
 .remind { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; margin-bottom: -4px; color: var(--soft); font-size: var(--t-small); font-weight: 500; white-space: nowrap; text-decoration: none; }
 .remind:hover { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.started header span { color: var(--soft); font-size: var(--t-small); }
 .started ol { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin: 8px -8px 0; }
 .started :is(a, p) { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px; border-radius: var(--r); text-decoration: none; }
 .started a:hover { background: var(--wash); }
@@ -243,14 +241,13 @@ html:has(.app), body:has(.app) { background: #f5f5f6; }
 .set-id { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .set-id > div { display: grid; }
 .set-group { padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-panel); }
-.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 12px 0; text-decoration: none; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 0; text-decoration: none; }
 .set-row + .set-row { border-top: 1px solid var(--line); }
 .set-row b { font-weight: 500; }
-.set-row small { display: block; color: var(--soft); }
 .set-row .button { white-space: nowrap; }
 .set-leave { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; padding: 0; border: 0; background: none; color: var(--coral-deep); font-weight: 600; }
 .settings .contracts li { align-items: center; padding: 8px 0; border-color: var(--line); }
-.settings .contracts span { display: block; margin: 0; font-size: var(--t-small); }
+.settings .contracts span { display: none; }
 
 @media (pointer: coarse) { .remind { min-height: 44px; } .parts button, .choices label { min-width: 44px; min-height: 44px; } }
 @media (max-width: 1100px) {
@@ -271,6 +268,7 @@ html:has(.app), body:has(.app) { background: #f5f5f6; }
   .funds label > .icon, .funds small { display: none; }
   .funds b { font-size: var(--t-small); white-space: nowrap; }
   .funds em { margin: 0; }
+  .funds:last-child, .funds:not(:has(+ .funds-note)) { margin-bottom: 16px; }
   .funds-note { display: block; margin: 0 0 12px 4px; color: var(--soft); font-size: var(--t-small); }
   .holding { grid-template-columns: minmax(0, 1fr); padding-top: 20px; }
   .holding > div { padding: 0 20px; }

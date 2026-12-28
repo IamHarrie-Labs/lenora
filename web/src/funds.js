@@ -18,7 +18,6 @@ const own = contracts.lenora &&
     id: 'fund',
     title: 'Lenora Fund',
     icon: 'shell',
-    about: 'Locks inside your wallet',
     unit: 'shares',
     price: '0.97',
     lenora: contracts.lenora,
@@ -35,7 +34,7 @@ export const funds = [
     icon: 'growth',
     ...ABOUT[f.code],
     ...f,
-    ...(isTest && { about: `Test copy of ${ABOUT[f.code]?.about ?? f.code}` }),
+    ...(isTest && { about: 'Test copy' }),
   })),
 ]
 export const mainFund = funds[0]
