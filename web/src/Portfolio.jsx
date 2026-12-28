@@ -58,19 +58,16 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
         : late
           ? 'wasn’t repaid'
           : { borrower: 'to repay', lender: 'owed to you', buyer: 'covered by your cash' }[as]
-  const status =
-    loan.status === OPEN
-      ? late
-        ? 'Overdue'
-        : 'Open'
-      : ['', 'Repaid', 'Defaulted', 'Shares on the way', 'Repaid, unlocking'][loan.status]
+  // Most loans are fine, so only the ones that need something get a badge.
+  const badge = late
+    ? 'Overdue'
+    : { [DELIVERY]: 'Shares not delivered', [UNLOCK]: 'Shares still locked' }[loan.status]
   return (
-    <li
-      className={`loan ${loan.status === OPEN && !late && left < 86_400_000 ? 'soon' : ''} ${late ? 'late' : ''}`}
-    >
+    <li className={loan.status === OPEN && !late && left < 86_400_000 ? 'loan soon' : 'loan'}>
       <div className="loan-main">
         <p className="amount">{usd(loan.due)}</p>
         <p>{owing}</p>
+        {badge && <span className="badge">{badge}</span>}
       </div>
       <dl>
         <div>
@@ -82,10 +79,6 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
         <div>
           <dt>{loan.status === OPEN ? (late ? 'Deadline passed' : 'Time left') : 'Deadline'}</dt>
           <dd title={dayTime(ends)}>{loan.status === OPEN && !late ? until(ends, now) : dayTime(ends)}</dd>
-        </div>
-        <div>
-          <dt>Status</dt>
-          <dd className={`status s${late ? 'late' : loan.status}`}>{status}</dd>
         </div>
       </dl>
       <div className="loan-act">
@@ -110,7 +103,7 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
               link: `${location.origin}/app`,
             })}
           >
-            <Icon name="calendar" /> Add deadline to calendar
+            <Icon name="calendar" /> Add to calendar
           </a>
         )}
         {short && !late && <p className="note bad">You need {usd(loan.due - wallet.cash)} more</p>}
@@ -195,9 +188,9 @@ function Ticket({ account, onPreview }) {
   if (!offer || !bid)
     return (
       <section className="ticket">
-        <Empty title="Nothing to borrow right now">
-          {offer ? 'No approved buyer has cash free.' : 'No lender has cash free.'} New terms appear here as
-          soon as someone posts them.
+        <h2>Borrow</h2>
+        <Empty>
+          {offer ? 'No approved buyer has cash free right now.' : 'No lender has cash free right now.'}
         </Empty>
       </section>
     )
@@ -216,6 +209,9 @@ function Ticket({ account, onPreview }) {
   const q = good ? priceUp(shares, cash, offer, bid) : null
   const tiny = q && q.received <= 0n
   const enoughCover = !q || q.cover <= bid.cash
+  // The same four lines are always there, so nothing moves while someone types.
+  const terms = q && !tiny && enoughCover ? q : { fee: 0n, due: 0n, surplus: 0n, received: 0n }
+  const deadline = opened + Number(offer.term_secs) * 1000
   const submit = async (e) => {
     e.preventDefault()
     const done = await run(
@@ -231,7 +227,7 @@ function Ticket({ account, onPreview }) {
     }
   }
   return (
-    <form className="ticket" onSubmit={submit}>
+    <form className="ticket" id="borrow" onSubmit={submit}>
       <h2>Borrow</h2>
       <Field
         id="shares"
@@ -240,7 +236,7 @@ function Ticket({ account, onPreview }) {
         value={sharesText}
         onChange={change}
         error={sharesError}
-        hint={`${units(free)} free in your wallet`}
+        hint={`${units(free)} free`}
         whole={free}
       />
       <Field
@@ -250,11 +246,11 @@ function Ticket({ account, onPreview }) {
         value={cashText}
         onChange={setCash}
         error={cashError}
-        hint={shares > 0n && !sharesError ? `Up to ${usd(most)}` : 'Choose your shares first'}
+        hint={shares > 0n && !sharesError ? `Up to ${usd(most)}` : ''}
         onMax={most > 0n && !sharesError ? () => setCash(wholeCents(most)) : null}
       />
       <Choices
-        legend="Repay within, and the interest"
+        legend="Loan length and interest"
         value={offer.term_secs}
         onChange={setLength}
         options={offers.map((o) => ({
@@ -264,37 +260,29 @@ function Ticket({ account, onPreview }) {
         }))}
       />
       <Choices
-        legend="If you don’t repay, the buyer pays per share"
+        legend="If you don’t repay, the buyer pays"
         value={bid.price}
         onChange={setPrice}
         options={bids.map((b) => ({
           value: b.price,
-          title: usd(b.price),
+          title: `${usd(b.price)} a share`,
           note: `${percent(b.fee_bps)} fee now`,
         }))}
       />
-      {q && !tiny && enoughCover && (
-        <div className="terms">
-          <Rows
-            items={[
-              ['You receive now', usd(q.received), true],
-              ['Buyer’s fee, taken from it', usd(q.fee)],
-              [
-                `You repay by ${offer.term_secs < 86_400n ? dayTime(opened + Number(offer.term_secs) * 1000) : day(opened + Number(offer.term_secs) * 1000)}`,
-                usd(q.due),
-              ],
-              ['If you don’t, you still get', usd(q.surplus)],
-            ]}
-          />
-        </div>
-      )}
+      <Rows
+        items={[
+          [`Repay by ${offer.term_secs < 86_400n ? dayTime(deadline) : day(deadline)}`, usd(terms.due)],
+          ['If you don’t, you still get', usd(terms.surplus)],
+          ['Buyer’s fee', usd(terms.fee)],
+          ['You receive now', usd(terms.received), true],
+        ]}
+      />
       {tiny && (
         <p className="note bad">The buyer’s fee is more than this loan. Borrow more, or lock fewer shares.</p>
       )}
       {!enoughCover && <p className="note bad">This buyer can cover {usd(bid.cash)}. Lock fewer shares.</p>}
       <button className="button wide" disabled={!good || tiny || !enoughCover || Boolean(busy)}>
-        {busy ??
-          (q && !tiny ? `Lock ${units(shares)} ${fund.unit} and borrow ${usd(cash)}` : 'Enter an amount')}
+        {busy ?? (q && !tiny ? `Lock ${units(shares)} ${fund.unit} and borrow ${usd(cash)}` : 'Borrow')}
       </button>
       <p className="note">
         {fund.safes
@@ -324,9 +312,7 @@ export function Portfolio({ account }) {
           <p className="big">
             {units(wallet.shares)} <small>shares</small>
           </p>
-          {bid && (
-            <p className="worth">{usd((wallet.shares * bid.price) / ONE)} at today’s best locked price</p>
-          )}
+          {bid && <p className="worth">{usd((wallet.shares * bid.price) / ONE)} at the best buyer’s price</p>}
           {fund.safes && wallet.locked > 0n && (
             <a className="safe-link" href={contractUrl(wallet.safe)} target="_blank" rel="noreferrer">
               See your safe <Icon name="out" size={16} />
@@ -348,10 +334,6 @@ export function Portfolio({ account }) {
             <dd>{usd(wallet.cash)}</dd>
           </div>
           <div>
-            <dt>{fund.safes ? `Free ${fund.unit}` : 'Free shares'}</dt>
-            <dd>{units(free)}</dd>
-          </div>
-          <div>
             <dt>You owe</dt>
             <dd>{usd(owed)}</dd>
           </div>
@@ -363,20 +345,9 @@ export function Portfolio({ account }) {
       </section>
       <Ticket account={account} onPreview={setPreview} />
       {!startedAll(account) && <Started account={account} />}
-      <section className="book">
+      <section className="book" id="loans">
         <h2>Your loans</h2>
-        <Loans
-          loans={loans}
-          account={account}
-          as="borrower"
-          empty={
-            <Empty title="No open loans">
-              {fund.safes
-                ? `Lock some ${fund.unit} to borrow against it. It waits in a safe of your own.`
-                : 'Lock some shares to borrow against them. They’ll stay in this wallet.'}
-            </Empty>
-          }
-        />
+        <Loans loans={loans} account={account} as="borrower" empty={<Empty>You have no open loans.</Empty>} />
       </section>
     </div>
   )

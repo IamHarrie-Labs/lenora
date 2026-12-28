@@ -137,6 +137,13 @@ export function Field({ label, unit, value, onChange, hint, error, whole = 0n, o
     <div className="field">
       <div className="field-top">
         <label htmlFor={id}>{label}</label>
+        {onMax && (
+          <div className="parts">
+            <button type="button" aria-label="The most you can borrow" onClick={onMax}>
+              Max
+            </button>
+          </div>
+        )}
         {whole > 0n && (
           <div className="parts">
             {[
@@ -168,11 +175,6 @@ export function Field({ label, unit, value, onChange, hint, error, whole = 0n, o
           aria-describedby={`${id}-note`}
         />
         <span>{unit}</span>
-        {onMax && (
-          <button type="button" className="max" onClick={onMax}>
-            Max
-          </button>
-        )}
       </div>
       <p id={`${id}-note`} className={error ? 'note bad' : 'note'}>
         {error || hint}
@@ -212,11 +214,4 @@ export function Rows({ items }) {
   )
 }
 
-export function Empty({ title, children }) {
-  return (
-    <div className="empty">
-      <h3>{title}</h3>
-      <p>{children}</p>
-    </div>
-  )
-}
+export const Empty = ({ children }) => <p className="empty">{children}</p>

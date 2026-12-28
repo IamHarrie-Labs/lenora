@@ -29,12 +29,6 @@ export function useFund() {
   ]
 }
 
-const Badge = ({ fund }) => (
-  <i className={`coin ${fund.id.toLowerCase()}`} aria-hidden="true">
-    <Icon name={fund.icon} size={20} />
-  </i>
-)
-
 export function FundPicker({ account }) {
   if (funds.length < 2) return null
   const { fund, setFund, holdings } = account
@@ -45,7 +39,7 @@ export function FundPicker({ account }) {
         {funds.map((f) => (
           <label key={f.id} className={f.id === fund.id ? 'picked' : ''}>
             <input type="radio" name="fund" checked={f.id === fund.id} onChange={() => setFund(f.id)} />
-            <Badge fund={f} />
+            <Icon name={f.icon} size={20} />
             <span>
               <b>{f.title}</b>
               <small>{f.about}</small>

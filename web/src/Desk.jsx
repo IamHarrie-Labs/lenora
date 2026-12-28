@@ -28,12 +28,6 @@ const bpsOf = (text) => {
   return n === null ? null : Number(n / 100_000n)
 }
 
-const Cash = ({ account }) => (
-  <p className="cash-line">
-    You have <b>{usd(account.wallet.cash)}</b>
-  </p>
-)
-
 function Standing({ title, rows, empty, head }) {
   return (
     <section className="book">
@@ -77,15 +71,10 @@ export function Lend({ account }) {
     .filter((o) => o.cash >= (o.lender === me ? 1n : SMALL))
     .sort((a, b) => Number(a.term_secs - b.term_secs) || a.interest_bps - b.interest_bps)
   const funded = market.loans.filter((l) => l.lender === me)
-  const yours = (
+  const yours = funded.length > 0 && (
     <section className="book">
       <h2>Loans you funded</h2>
-      <Loans
-        loans={funded}
-        account={account}
-        as="lender"
-        empty={<Empty title="None yet">When someone borrows from your offer, the loan appears here.</Empty>}
-      />
+      <Loans loans={funded} account={account} as="lender" />
     </section>
   )
   const submit = async (e) => {
@@ -98,15 +87,14 @@ export function Lend({ account }) {
   return (
     <div className="desk">
       <div className="desk-head">
-        <h1>Lend at a fixed rate</h1>
+        <h1>Lend</h1>
         <p>
-          You don’t need the fund issuer’s approval, because you never hold the fund. A buyer’s cash is locked
-          to repay you before yours goes out.
+          You earn fixed interest, and a buyer’s cash is locked to repay you before yours goes out. You can
+          take back whatever isn’t borrowed at any time.
         </p>
       </div>
       <form className="ticket" onSubmit={submit}>
         <h2>New offer</h2>
-        <Cash account={account} />
         <Field
           id="offer-cash"
           label="Dollars to lend"
@@ -114,7 +102,7 @@ export function Lend({ account }) {
           value={cashText}
           onChange={setCash}
           error={cashError}
-          hint="Take back what isn’t borrowed at any time"
+          hint={`${usd(wallet.cash)} available`}
           whole={wallet.cash}
         />
         <Field
@@ -134,22 +122,20 @@ export function Lend({ account }) {
             value: t,
             title: term(t),
             note:
-              good && t >= DAY
-                ? `${percent(Math.round((bps * 365) / (Number(t) / 86_400)))} a year`
-                : t < DAY
-                  ? 'Quick'
-                  : 'Fixed',
+              t >= DAY
+                ? `${percent(rateError ? 0 : Math.round((bps * 365) / (Number(t) / 86_400)))} a year`
+                : `${percent(rateError ? 0 : bps)} in all`,
           }))}
         />
         <button className="button wide" disabled={!good || Boolean(busy)}>
-          {busy ?? (good ? `Offer ${usd(cash)}` : 'Enter an amount')}
+          {busy ?? (good ? `Offer ${usd(cash)}` : 'Offer dollars')}
         </button>
       </form>
-      {funded.length > 0 && yours}
+      {yours}
       <Standing
         title={fund.safes ? `Offers against ${fund.title}` : 'Offers in the market'}
         head={['Available', 'Interest', 'Length', 'Lender', '']}
-        empty={<Empty title="No offers yet">Be the first to lend.</Empty>}
+        empty={<Empty>There are no offers yet.</Empty>}
         rows={offers.map((o) => (
           <tr key={idKey(o.id)}>
             <td>{usd(o.cash)}</td>
@@ -183,7 +169,6 @@ export function Lend({ account }) {
           </tr>
         ))}
       />
-      {!funded.length && yours}
     </div>
   )
 }
@@ -206,15 +191,10 @@ export function Back({ account }) {
     .filter((b) => b.cash >= (b.buyer === me ? 1n : SMALL))
     .sort((a, b) => Number(b.price - a.price))
   const backed = market.loans.filter((l) => l.buyer === me)
-  const yours = (
+  const yours = backed.length > 0 && (
     <section className="book">
       <h2>Loans you back</h2>
-      <Loans
-        loans={backed}
-        account={account}
-        as="buyer"
-        empty={<Empty title="None yet">When a loan uses your cash as cover, it appears here.</Empty>}
-      />
+      <Loans loans={backed} account={account} as="buyer" />
     </section>
   )
   const submit = async (e) => {
@@ -227,10 +207,10 @@ export function Back({ account }) {
   return (
     <div className="desk">
       <div className="desk-head">
-        <h1>Get paid to stand by</h1>
+        <h1>Buy</h1>
         <p>
-          Lock cash behind other people’s loans and collect a fee on each. If a loan ends unpaid, you buy its
-          shares at your price.
+          Your cash covers other people’s loans, and you earn a fee on each one. If a loan isn’t repaid, you
+          buy its shares at the price you set. You can take back cash that isn’t covering a loan at any time.
         </p>
       </div>
       <form className="ticket" onSubmit={submit}>
@@ -272,7 +252,6 @@ export function Back({ account }) {
             )}
           </div>
         )}
-        <Cash account={account} />
         <Field
           id="bid-cash"
           label="Dollars to lock"
@@ -280,7 +259,7 @@ export function Back({ account }) {
           value={cashText}
           onChange={setCash}
           error={cashError}
-          hint="Take back what isn’t backing a loan at any time"
+          hint={`${usd(wallet.cash)} available`}
           whole={wallet.cash}
         />
         <Field
@@ -310,15 +289,14 @@ export function Back({ account }) {
           }
         />
         <button className="button wide" disabled={!good || Boolean(busy)}>
-          {busy ?? (good ? `Lock ${usd(cash)}` : 'Enter an amount')}
+          {busy ?? (good ? `Lock ${usd(cash)}` : 'Lock dollars')}
         </button>
-        <p className="note">If a loan ends unpaid, you buy its shares at this price.</p>
       </form>
-      {backed.length > 0 && yours}
+      {yours}
       <Standing
         title={fund.safes ? `Buyers of ${fund.title}` : 'Buyers in the market'}
         head={['Cash ready', 'Price', 'Fee', 'Buyer', '']}
-        empty={<Empty title="No buyers yet">Borrowing needs at least one.</Empty>}
+        empty={<Empty>There are no buyers yet.</Empty>}
         rows={bids.map((b) => (
           <tr key={idKey(b.id)}>
             <td>{usd(b.cash)}</td>
@@ -352,7 +330,6 @@ export function Back({ account }) {
           </tr>
         ))}
       />
-      {!backed.length && yours}
     </div>
   )
 }
@@ -385,11 +362,11 @@ export function Activity({ account }) {
     <div className="desk one">
       <div className="desk-head">
         <h1>Activity</h1>
-        <p>This wallet’s loans, offers and bids from the last week, from Stellar’s own record.</p>
+        <p>Your last week, from Stellar’s public record.</p>
       </div>
       <section className="book">
         {events.length ? (
-          <div className="scroll">
+          <div className="scroll linked">
             <table>
               <thead>
                 <tr>
@@ -420,7 +397,7 @@ export function Activity({ account }) {
             </table>
           </div>
         ) : (
-          <Empty title="Nothing yet">Your loans, offers and bids will be listed here.</Empty>
+          <Empty>Your loans, offers and bids will be listed here.</Empty>
         )}
       </section>
     </div>

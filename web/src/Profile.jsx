@@ -129,12 +129,7 @@ export function Address({ account }) {
   )
 }
 
-export const Approval = ({ ok }) => (
-  <span className={ok ? 'badge good' : 'badge'}>
-    {ok && <Icon name="check" size={14} />}
-    {ok ? 'Approved holder' : 'Not approved'}
-  </span>
-)
+export const Approval = ({ ok }) => (ok ? <span>Approved</span> : <span className="badge">Not approved</span>)
 
 const mine = ({ market, me }) => ({
   borrowed: market.loans.filter((l) => l.borrower === me),
@@ -148,36 +143,37 @@ export function Started({ account }) {
     { borrowed } = mine(account)
   const did = (name) => market.events.some((e) => e.name === name && e.id.owner === me)
   const steps = [
-    ['Open your first loan', borrowed.length > 0, '/app', 'Borrow'],
-    ['Repay and unlock it', borrowed.some((l) => l.status === 1), '/app', 'Repay'],
-    [
-      'Offer dollars to lend',
-      did('offer_posted') || market.offers.some((o) => o.lender === me),
-      '/app/lend',
-      'Lend',
-    ],
-    ['Stand by as a buyer', did('bid_posted') || market.bids.some((b) => b.buyer === me), '/app/buy', 'Buy'],
+    ['Open your first loan', borrowed.length > 0, '/app#borrow'],
+    ['Repay it', borrowed.some((l) => l.status === 1), '/app#loans'],
+    ['Offer dollars to lend', did('offer_posted') || market.offers.some((o) => o.lender === me), '/app/lend'],
+    ['Cover a loan as a buyer', did('bid_posted') || market.bids.some((b) => b.buyer === me), '/app/buy'],
   ]
-  const done = steps.filter(([, ok]) => ok).length,
-    next = steps.findIndex(([, ok]) => !ok)
   return (
     <section className="started">
       <header>
         <h2>Getting started</h2>
         <span>
-          {done} of {steps.length} done
+          {steps.filter(([, ok]) => ok).length} of {steps.length} done
         </span>
       </header>
-      <progress max={steps.length} value={done} aria-label="Steps done" />
       <ol>
-        {steps.map(([title, ok, href, go], i) => (
-          <li key={title} className={ok ? 'done' : ''}>
-            <i aria-hidden="true">{ok && <Icon name="check" size={13} />}</i>
-            <span>
-              {title}
-              {ok && <span className="sr"> (done)</span>}
-            </span>
-            {i === next && <a href={href}>{go}</a>}
+        {steps.map(([title, ok, href]) => (
+          <li key={title}>
+            {ok ? (
+              <p>
+                <i aria-hidden="true">
+                  <Icon name="check" size={12} />
+                </i>
+                {title}
+                <span className="sr"> (done)</span>
+              </p>
+            ) : (
+              <a href={href}>
+                <i aria-hidden="true" />
+                {title}
+                <Icon name="down" size={16} />
+              </a>
+            )}
           </li>
         ))}
       </ol>
@@ -208,26 +204,14 @@ export function Profile({ account }) {
   return (
     <div className="portfolio profile">
       <section className="card">
-        <div className="banner" />
-        <Avatar address={me} size={104} />
-        <div className="tools">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Settings"
-            title="Settings"
-            onClick={account.openSettings}
-          >
-            <Icon name="settings" />
-          </button>
-        </div>
-        <h1>
-          <Name account={account} />
-        </h1>
-        <p className="who-line">
+        <Avatar address={me} size={64} />
+        <div>
+          <h1>
+            <Name account={account} />
+          </h1>
           <Address account={account} />
-          <Approval ok={mainHolding(account).approved} />
-        </p>
+          {!mainHolding(account).approved && <Approval />}
+        </div>
         <dl className="figures">
           <div>
             <dt>Dollars</dt>
@@ -238,13 +222,14 @@ export function Profile({ account }) {
               <dt>{f.title}</dt>
               <dd>
                 {units(account.holdings[f.id].shares)}
-                <small>{units(account.holdings[f.id].locked)} locked</small>
+                {account.holdings[f.id].locked > 0n && (
+                  <small>{units(account.holdings[f.id].locked)} locked</small>
+                )}
               </dd>
             </div>
           ))}
         </dl>
       </section>
-      <Started account={account} />
       <section className="book">
         <div className="tabs" role="tablist" aria-label="Your loans">
           {TABS.map(([id, title]) => (
@@ -259,7 +244,7 @@ export function Profile({ account }) {
             loans={loans[at]}
             account={account}
             as={as}
-            empty={<Empty title={loans[at].length ? 'Nothing open' : 'Nothing here yet'}>{hint}</Empty>}
+            empty={<Empty>{loans[at].length ? 'Nothing is open.' : hint}</Empty>}
           />
         </div>
       </section>
@@ -284,8 +269,6 @@ export function Pill({ account, onLeave }) {
       removeEventListener('keydown', close)
     }
   }, [open])
-  const total = Number(wallet?.shares ?? 0n),
-    locked = Number(wallet?.locked ?? 0n)
   return (
     <div className="who" ref={box}>
       <button
@@ -299,7 +282,7 @@ export function Pill({ account, onLeave }) {
           <b>{wallet ? usd(wallet.cash) : 'Loading'}</b>
           <small>{network.label}</small>
         </span>
-        <Avatar address={me} size={34} />
+        <Avatar address={me} size={36} />
       </button>
       {open && (
         <div className="panel">
@@ -310,18 +293,6 @@ export function Pill({ account, onLeave }) {
               <Address account={account} />
             </div>
           </header>
-          <div className="meter">
-            <p>
-              <span>{account.fund.safes ? `${account.fund.title} locked` : 'Shares locked'}</span>
-              <b>
-                {units(wallet?.locked ?? 0n)} of {units(wallet?.shares ?? 0n)}
-              </b>
-            </p>
-            <progress max={total || 1} value={locked} aria-label="Shares locked" />
-          </div>
-          <a className="button wide" href="/app/profile" onClick={() => setOpen(false)}>
-            View profile
-          </a>
           <footer>
             <button
               type="button"
@@ -333,9 +304,17 @@ export function Pill({ account, onLeave }) {
               <Icon name="settings" />
               Settings
             </button>
+            <a href="/app/profile" onClick={() => setOpen(false)}>
+              <Icon name="person" />
+              Profile
+            </a>
+            <a href="/proof" target="_blank">
+              <Icon name="proof" />
+              Proof
+            </a>
             <a href="/docs" target="_blank">
-              <Icon name="help" />
-              Help
+              <Icon name="docs" />
+              Docs
             </a>
             <button type="button" onClick={onLeave}>
               <Icon name="leave" />
@@ -345,39 +324,5 @@ export function Pill({ account, onLeave }) {
         </div>
       )}
     </div>
-  )
-}
-
-const LINKS = [
-  ['/app', 'Dashboard', 'shell'],
-  ['/app/profile', 'Profile', 'person'],
-  ['/proof', 'Proof', 'proof'],
-  ['/docs', 'Docs', 'docs'],
-]
-
-/** The floating strip of icons at the side. Phones use the wallet pill instead. */
-export function Rail({ path, account }) {
-  return (
-    <nav className="rail" aria-label="Shortcuts">
-      {LINKS.map(([href, name, icon]) => {
-        const on = href === '/app/profile' ? path === href : href === '/app' && path !== '/app/profile'
-        return (
-          <a
-            key={href}
-            href={href}
-            aria-label={name}
-            aria-current={on ? 'page' : undefined}
-            target={href.startsWith('/app') ? undefined : '_blank'}
-          >
-            <Icon name={icon} size={20} />
-            <span>{name}</span>
-          </a>
-        )
-      })}
-      <button type="button" aria-label="Settings" onClick={account.openSettings}>
-        <Icon name="settings" size={20} />
-        <span>Settings</span>
-      </button>
-    </nav>
   )
 }

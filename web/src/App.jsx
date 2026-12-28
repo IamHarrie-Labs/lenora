@@ -1,3 +1,4 @@
+import './app.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDollar, exists } from './chain.js'
 import { FundPicker, GetFund, mainHolding, useFund } from './Funds.jsx'
@@ -8,7 +9,7 @@ import { isLive, isTest } from './network.js'
 import { Menu } from './Menu.jsx'
 import { Gate } from './Gate.jsx'
 import { Portfolio } from './Portfolio.jsx'
-import { Pill, Profile, Rail, useName } from './Profile.jsx'
+import { Pill, Profile, useName } from './Profile.jsx'
 import { Settings } from './Settings.jsx'
 import { Activity, Back, Lend } from './Desk.jsx'
 import { explain } from './terms.js'
@@ -259,7 +260,6 @@ function Desk({ path, signer, onLeave }) {
   return (
     <div className="app">
       <Bar path={path} account={account} onLeave={onLeave} />
-      <Rail path={path} account={account} />
       <main id="main">
         {status === 'loading' && (
           <div className="loading" role="status">
