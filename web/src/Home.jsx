@@ -125,7 +125,7 @@ const FACTS = [
   ['Signatures to borrow', 'One'],
   ['Margin calls', 'None'],
   ['Price feeds', 'None'],
-  ['Your shares', 'In your wallet'],
+  ['Your shares', 'In your wallet or your own safe'],
   ['Buyer’s cash', 'Locked first'],
   ['Admin keys', 'None'],
   ['Built on', 'Stellar'],
