@@ -36,6 +36,9 @@ export const plain = (raw) => {
 /** A tidy fraction of an amount, cut to whole units when there is more than one. */
 export const part = (raw, n) => (n === 1n || raw / n < ONE ? raw / n : (raw / n / ONE) * ONE)
 
+/** The same, to the cent, for paying a share of a debt. */
+export const partInCents = (raw, n) => (n === 1n ? raw : (raw / n / 100_000n) * 100_000n)
+
 export function term(secs) {
   const s = Number(secs)
   if (s >= 86_400) return `${format(s / 86_400, 0, 1)} ${s === 86_400 ? 'day' : 'days'}`

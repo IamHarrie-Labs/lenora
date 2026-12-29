@@ -2,7 +2,7 @@
 // the ones contracts/lenora/src/test.rs checks.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ONE, quote, show } from '../src/money.js'
+import { afterPart, ONE, outstanding, quote, show } from '../src/money.js'
 import { buyers, lengths, mostFor, priceUp } from '../src/terms.js'
 
 const cents = (n) => (BigInt(n) * ONE) / 100n
@@ -55,6 +55,41 @@ test('the limit is always covered, and one unit more never is', () => {
     const most = mostFor(shares, offer, bid)
     if (most > 0n) assert.ok(priceUp(shares, most, offer, bid).covered, `round ${i}`)
     assert.ok(!priceUp(shares, most + 1n, offer, bid).covered, `round ${i}`)
+  }
+})
+
+test('paying half unlocks half, as the contract does', () => {
+  const loan = {
+    shares: 100n * ONE,
+    price: cents(98),
+    principal: 90n * ONE,
+    due: cents(9_090),
+    paid: 0n,
+  }
+  const half = afterPart(loan, cents(4_545))
+  assert.deepEqual(half, { due: cents(4_545), shares: 50n * ONE, freed: 50n * ONE, cover: 49n * ONE })
+  assert.deepEqual(afterPart(loan, loan.due), { due: 0n, shares: 0n, freed: 100n * ONE, cover: 0n })
+  assert.deepEqual(outstanding(loan), { lent: 90n * ONE, interest: cents(90) })
+  assert.deepEqual(outstanding({ ...loan, due: half.due, paid: cents(4_545) }), {
+    lent: 45n * ONE,
+    interest: cents(45),
+  })
+})
+
+test('whatever part is paid, the buyer’s cash covers the rest', () => {
+  const next = dice(11)
+  for (let i = 0; i < 5_000; i++) {
+    const shares = 1_000n + next(1_000n * ONE)
+    const price = 1n + next(3n * ONE)
+    const cover = (shares * price) / ONE
+    if (cover < 3n) continue
+    // As much as can be owed, so there is no room for a mistake.
+    let loan = { shares, price, due: cover }
+    for (let n = 0; n < 5 && loan.due > 1n; n++) {
+      const left = afterPart(loan, 1n + next(loan.due - 1n))
+      assert.ok(left.cover >= left.due && left.shares <= loan.shares, `round ${i}`)
+      loan = { ...left, price }
+    }
   }
 })
 

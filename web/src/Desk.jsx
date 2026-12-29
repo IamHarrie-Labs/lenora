@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { addAsset, txUrl } from './chain.js'
 import { fundOf } from './funds.js'
-import { cancelBid, cancelOffer, ONE, postBid, postOffer, regainApproval } from './lenora.js'
+import { cancelBid, cancelOffer, ONE, outstanding, postBid, postOffer, regainApproval } from './lenora.js'
 import { idKey } from './market.js'
 import { isTest } from './network.js'
 import { Loans } from './Portfolio.jsx'
@@ -118,8 +118,8 @@ export function Lend({ account }) {
           <Stats
             items={[
               ['In your offers', <Money key="w" raw={waiting} />],
-              ['Lent out', <Money key="l" raw={total(open, (l) => l.principal)} />],
-              ['Interest due to you', <Money key="i" raw={total(open, (l) => l.due - l.principal)} />],
+              ['Lent out', <Money key="l" raw={total(open, (l) => outstanding(l).lent)} />],
+              ['Interest due to you', <Money key="i" raw={total(open, (l) => outstanding(l).interest)} />],
             ]}
           />
         )}
@@ -374,6 +374,12 @@ const SAY = {
   offer_posted: (d) => ['Offer posted', null, d.cash, 'lend'],
   bid_posted: (d) => ['Bid posted', `Buying at ${usd(d.price)} a share`, d.cash, 'buy'],
   loan_opened: (d, unit) => ['Loan opened', `Against ${units(d.shares)} ${unit}`, d.principal, 'shell'],
+  loan_part_repaid: (d, unit) => [
+    'Part of a loan repaid',
+    `${units(d.shares)} ${unit} unlocked`,
+    d.paid,
+    'check',
+  ],
   loan_repaid: (d, unit, loan) => ['Loan repaid', !d.unlocked && 'Waiting to unlock', loan?.due, 'check'],
   shares_unlocked: (d, unit, loan) => [
     'Shares unlocked',

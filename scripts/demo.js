@@ -24,6 +24,7 @@ import {
   quote,
   regainApproval,
   repay,
+  repayPart,
   setUpPeople,
   settle,
   show,
@@ -100,11 +101,24 @@ step(
   true,
 )
 
+const part = await repayPart(borrower, first, q.due / 2n)
+now = await balances(borrowerId)
+assert.equal(now.locked, LOAN.shares / 2n)
+step(
+  `Paid back half, and ${show(LOAN.shares / 2n, 0)} shares unlocked at once`,
+  part.hash,
+  'Paying back half of a loan unlocks half of the shares',
+)
+
 const repaid = await repay(borrower, first)
 now = await balances(borrowerId)
 assert.equal(now.locked, 0n)
 assert.equal(now.shares, start.shares)
-step(`Repaid ${show(q.due)} dollars and every share unlocked`, repaid.hash, 'Repaying unlocks every share')
+step(
+  `Repaid the rest of the ${show(q.due)} dollars and every share unlocked`,
+  repaid.hash,
+  'Repaying unlocks every share',
+)
 
 console.log('\n2. Three loans that are not repaid')
 const q2 = quote({ ...SMALL, ...TERMS })

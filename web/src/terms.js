@@ -76,6 +76,7 @@ export const REASONS = {
   14: 'These shares were already delivered.',
   15: 'There is nothing to collect.',
   17: 'The fund still won’t unlock these shares. Try again later.',
+  18: 'That pays the whole loan. Repay it in full instead.',
   41: 'This buyer can’t receive this fund’s shares right now. Pick another buyer.',
   42: 'This wallet doesn’t hold that many free shares.',
   304: 'The buyer isn’t approved by the fund’s issuer any more. Pick another buyer.',

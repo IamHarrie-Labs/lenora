@@ -18,3 +18,16 @@ export function quote({ shares, principal, interestBps, price, feeBps }) {
   const fee = bpsUp(cover, feeBps)
   return { cover, due, fee, received: principal - fee, surplus: cover - due, covered: cover >= due }
 }
+
+/** What a loan looks like after paying `amount` of it, and the shares that come free. */
+export function afterPart(loan, amount) {
+  const due = loan.due - amount
+  const shares = (loan.shares * due + loan.due - 1n) / loan.due
+  return { due, shares, freed: loan.shares - shares, cover: (shares * loan.price) / ONE }
+}
+
+/** How much of what is still owed is the money lent, and how much is interest. */
+export function outstanding({ principal, due, paid }) {
+  const lent = (principal * due) / (due + paid)
+  return { lent, interest: due - lent }
+}

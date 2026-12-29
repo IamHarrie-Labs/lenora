@@ -355,6 +355,7 @@ const SECTIONS = [
             ['cancel_bid', 'Buyer', 'Takes back what isn’t backing a loan'],
             ['borrow', 'Borrower', 'Locks shares and pays out the loan'],
             ['repay', 'Borrower', 'Pays the loan and unlocks the shares'],
+            ['repay_part', 'Borrower', 'Pays some of the loan and unlocks the same part of the shares'],
             ['settle', 'Anyone', 'Closes a loan after its deadline'],
             ['withdraw', 'The person owed', 'Collects money that is waiting'],
             ['unlock, deliver', 'Anyone', 'Finish a step the issuer’s rules had delayed'],
@@ -377,6 +378,10 @@ const SECTIONS = [
           [
             'Can I repay early?',
             'Yes, at any time before the deadline. The interest is for the whole loan, so the amount stays the same.',
+          ],
+          [
+            'Can I repay a little at a time?',
+            'Yes. Pay any amount before the deadline, and the same part of your shares unlocks straight away. If you pay half, half of them unlock. The deadline for the rest stays the same.',
           ],
           [
             'What if the fund’s price falls while I’m borrowing?',

@@ -124,6 +124,23 @@ fn repaying_brings_every_share_back() {
 }
 
 #[test]
+fn paying_part_brings_the_same_part_back() {
+    let w = world();
+    let id = w.open();
+    w.lenora.repay_part(&id, &(DUE / 2));
+    assert_eq!(w.asset.balance(&w.borrower), 100 * ONE);
+    assert_eq!(w.asset.balance(&w.safe()), 50 * ONE);
+    assert_eq!(w.lenora.credit(&w.lender), DUE / 2);
+    // A blocked safe can't give shares back, so it doesn't take the payment.
+    w.admin.set_authorized(&w.safe(), &false);
+    assert_fails!(w.lenora.try_repay_part(&id, &ONE), LenoraError::StillLocked);
+    w.admin.set_authorized(&w.safe(), &true);
+    w.lenora.repay(&id);
+    assert_eq!(w.asset.balance(&w.borrower), 150 * ONE);
+    assert_eq!(w.lenora.withdraw(&w.lender), DUE);
+}
+
+#[test]
 fn after_the_deadline_the_buyer_gets_the_shares_and_the_lender_the_cash() {
     let w = world();
     let id = w.open();
@@ -367,6 +384,7 @@ impl Dice {
 /// and in the end every lender's loan is paid to the last unit.
 #[test]
 fn random_histories_never_lose_a_share_or_a_lenders_dollar() {
+    let mut parts = 0;
     for seed in 0..120 {
         let mut dice = Dice(seed * 7_919 + 1);
         let w = world();
@@ -382,7 +400,7 @@ fn random_histories_never_lose_a_share_or_a_lenders_dollar() {
 
         for _ in 0..14 {
             let who = &people[dice.roll(2) as usize];
-            match dice.roll(8) {
+            match dice.roll(10) {
                 0..=2 => {
                     let shares = (1 + dice.roll(60) as i128) * ONE;
                     let cash = shares * 9 / 10;
@@ -393,6 +411,13 @@ fn random_histories_never_lose_a_share_or_a_lenders_dollar() {
                 3 if !loans.is_empty() => {
                     let id = &loans[dice.roll(loans.len() as u64) as usize];
                     let _ = w.lenora.try_repay(id);
+                }
+                8 | 9 if !loans.is_empty() => {
+                    let id = &loans[dice.roll(loans.len() as u64) as usize];
+                    let some = 1 + dice.roll(w.lenora.loan(id).due as u64) as i128;
+                    if let Ok(Ok(())) = w.lenora.try_repay_part(id, &some) {
+                        parts += 1;
+                    }
                 }
                 4 => {
                     let safe = w.safes.safe_of(who);
@@ -422,7 +447,7 @@ fn random_histories_never_lose_a_share_or_a_lenders_dollar() {
                 w.lenora.settle(id);
             }
         }
-        let owed: i128 = loans.iter().map(|id| w.lenora.loan(id).due).sum();
+        let owed: i128 = loans.iter().map(|id| w.lenora.loan(id)).map(|l| l.paid + l.due).sum();
         assert_eq!(w.lenora.credit(&w.lender), owed, "seed {seed}");
 
         // Once nobody is blocked any more, everything waiting can be finished.
@@ -438,6 +463,7 @@ fn random_histories_never_lose_a_share_or_a_lenders_dollar() {
             assert_eq!(w.lenora.locked(who), 0, "seed {seed}");
         }
     }
+    assert!(parts >= 50, "{parts}");
 }
 
 #[test]

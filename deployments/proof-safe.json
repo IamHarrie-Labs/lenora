@@ -1,30 +1,30 @@
 {
-  "at": "2026-12-28T15:47:57.978Z",
+  "at": "2026-12-29T08:14:07.273Z",
   "fund": "USTRY",
   "transactions": [
     {
       "claim": "One signature moves USTRY into the borrower's own safe and delivers the dollars",
-      "hash": "10f241d11fa4aaa5aafdb1fe1d01a2f8dbc3e57aec6894508bdd01dda230acd8"
+      "hash": "7de7a20b9e734091aa524d428dd009db84306af6a43bc2af6ce66309c3c45338"
     },
     {
       "claim": "Repaying brings every USTRY back from the safe",
-      "hash": "f1bac0a96a5ad3a05ec329a6578a243dc7c593a7faaad13cb08b8d205c40c63c"
+      "hash": "a86e95d07ca06397f0ac9767506f9ed2ee2984522ff3b056e879ae1a2f765c4b"
     },
     {
       "claim": "The issuer empties one borrower's safe, and no other",
-      "hash": "4f772ac704b90358daedb10d0ca39b27876a1c7ece871754ae0bb2b9ed570abb"
+      "hash": "c70014c82219ce392cf1e6bbd5e472c2b0a98d3e38244d335e35260d03164772"
     },
     {
       "claim": "After the deadline, the buyer gets the USTRY in the safe",
-      "hash": "3b4753025c99f9061a24793fbfb0d71daec92703781cc67b27cb0816c4916dab"
+      "hash": "f315316bf95875065e79dbf3a6e456d0cadd6fe0983be63c3ffde3da66b948a5"
     },
     {
       "claim": "With the safe empty, the loan still closes and the lender is repaid",
-      "hash": "cdb4f7dd81ce58a369bf78f4a3ad3f58535f158ca0b77afec92a793768b9d1fc"
+      "hash": "738f662df49714c3a039e360e3bc3e8d9c793334017c1556d306f69c823c2760"
     },
     {
       "claim": "The lender collects all three loans in full, with a wallet that can't hold USTRY",
-      "hash": "fa71fddc2cd9bad8291fd2b07a30c5f22e3bd0e9eef42306efda51e65f00ab6a"
+      "hash": "739f679f8216354a6886425dda7aad403131d0d412ee3b339e5cf968fed9e981"
     }
   ]
 }

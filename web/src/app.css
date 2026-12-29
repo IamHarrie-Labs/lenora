@@ -195,6 +195,10 @@ html:not([data-look=dark]):has(.app), html:not([data-look=dark]) body:has(.app) 
 .more .icon { transition: transform .2s; }
 .more[aria-expanded=true] .icon { transform: rotate(180deg); }
 .soon .loan-time b { color: var(--coral-deep); }
+.loan-act { display: grid; gap: 8px; justify-items: stretch; }
+.pay { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 24px; align-items: end; padding: 16px; border-radius: 10px; background: var(--wash); }
+.pay .rows { margin: 0; }
+.pay-act { display: grid; gap: 8px; }
 .badge { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 6px; background: var(--blush); color: var(--badge); font-size: var(--t-small); font-weight: 500; white-space: nowrap; }
 .remind { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; margin-bottom: -4px; color: var(--soft); font-size: var(--t-small); font-weight: 500; white-space: nowrap; text-decoration: none; }
 .remind:hover { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
@@ -303,6 +307,7 @@ html:not([data-look=dark]):has(.app), html:not([data-look=dark]) body:has(.app) 
   .loan { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .loan .button { width: 100%; }
   .loan-act:empty { display: none; }
+  .pay { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .collect { padding-left: 16px; }
   .notices { left: 16px; bottom: 92px; }
   .settings > div { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

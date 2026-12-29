@@ -31,32 +31,34 @@ The [video](https://youtu.be/Ju6b9g14mak) shows a loan from start to finish in u
 
 ## Every claim and its proof
 
-The transactions come from one run of `npm run demo` and one of `npm run demo:safe` on 28 December 2026.
+The transactions come from one run of `npm run demo` and one of `npm run demo:safe` on 29 December 2026.
 
 | Claim | Transaction | Test |
 |---|---|---|
-| One signature locks the shares and delivers the dollars | [View](https://stellar.expert/explorer/testnet/tx/d71f0f7c8d6956774ca076ff34cae0cc80754a9ac73f4ba18c0d5dfaffe96b88) | `borrowing_locks_shares_in_the_borrowers_own_wallet` |
-| A locked share can't be moved. This transaction **failed**, as it should | [View](https://stellar.expert/explorer/testnet/tx/ded426588a575593e5bdd2747d265730a3303e4e0218b77198ed187edddaeb83) | `locked_shares_cannot_move_but_free_ones_can` |
-| Repaying unlocks every share | [View](https://stellar.expert/explorer/testnet/tx/8fbfefae6dfa25759b243c25add159e6800b08518c13213e27e9b50c62e4a64f) | `repaying_unlocks_everything_and_pays_everyone` |
-| After the deadline, the approved buyer receives the shares | [View](https://stellar.expert/explorer/testnet/tx/dbd3dc503fc81470b848ad79bab9325f31c4e7284667d1717a52b1247efa6b05) | `default_repays_the_unapproved_lender_from_the_buyers_cash` |
-| The issuer can take back every pledged share | [View](https://stellar.expert/explorer/testnet/tx/bef8f3d2c26318690c74fea2ca2c8ba25c19efa7b1b6e4f062041aaaa7fd2fa6) | `no_issuer_action_can_cost_the_lender_a_dollar` |
-| The lender is still repaid in full when that happens | [View](https://stellar.expert/explorer/testnet/tx/8ef7b9a23d67fe14ddcbeff13b828a249067dfdbabd7a0799ad2ba733d06afcb) | `the_lender_is_repaid_even_if_the_issuer_removes_shares` |
-| The lender collects all four loans in full without ever being approved by the issuer | [View](https://stellar.expert/explorer/testnet/tx/4daa07f02972ae41ecfc9127daeef84d7ee1e6501c599179b23d0879bacbfc99) | `default_repays_the_unapproved_lender_from_the_buyers_cash` |
-| With an ordinary loan, a lender who isn't approved receives nothing. This transaction **failed** because the fund refused it | [View](https://stellar.expert/explorer/testnet/tx/d9be64ec4233f90a3f43d3d35bd85a81c21a80c69810ced42bb30648d70bfa72) | `an_unapproved_lender_cannot_collect_a_missed_loan` |
-| A buyer who loses approval doesn't hold up the lender | [View](https://stellar.expert/explorer/testnet/tx/5fe2bfe751371c6bb36ca0f19a31611b5e261ad3d56d755918933babf59d6ca7) | `buyer_losing_approval_does_not_hurt_the_lender` |
-| That buyer receives the shares once approved again | [View](https://stellar.expert/explorer/testnet/tx/43a6773ce32f622e368a5082d529182deb0e556b8b55c6e938ec4cbe97169f2c) | Same test |
-| Shares that weren't pledged stay free | [View](https://stellar.expert/explorer/testnet/tx/e4e754768641a5e851b7953dde53e03f1c3a30c7352da4c7d29d1dc1514baaad) | `default_leaves_unpledged_shares_free` |
-| **With a safe.** One signature moves the shares into the borrower's own safe and delivers the dollars | [View](https://stellar.expert/explorer/testnet/tx/10f241d11fa4aaa5aafdb1fe1d01a2f8dbc3e57aec6894508bdd01dda230acd8) | `borrowing_moves_the_pledged_shares_into_the_borrowers_own_safe` |
-| Repaying brings every share back | [View](https://stellar.expert/explorer/testnet/tx/f1bac0a96a5ad3a05ec329a6578a243dc7c593a7faaad13cb08b8d205c40c63c) | `repaying_brings_every_share_back` |
-| The issuer can empty one borrower's safe without touching another's | [View](https://stellar.expert/explorer/testnet/tx/4f772ac704b90358daedb10d0ca39b27876a1c7ece871754ae0bb2b9ed570abb) | `taking_shares_from_one_borrower_never_touches_another` |
-| The lender is still repaid in full when that happens | [View](https://stellar.expert/explorer/testnet/tx/cdb4f7dd81ce58a369bf78f4a3ad3f58535f158ca0b77afec92a793768b9d1fc) | `the_lender_is_repaid_even_if_the_issuer_takes_every_pledged_share` |
-| After the deadline, the buyer receives the shares in the safe | [View](https://stellar.expert/explorer/testnet/tx/3b4753025c99f9061a24793fbfb0d71daec92703781cc67b27cb0816c4916dab) | `after_the_deadline_the_buyer_gets_the_shares_and_the_lender_the_cash` |
-| The lender collects all three loans with a wallet that can't hold the asset | [View](https://stellar.expert/explorer/testnet/tx/fa71fddc2cd9bad8291fd2b07a30c5f22e3bd0e9eef42306efda51e65f00ab6a) | Same test |
+| One signature locks the shares and delivers the dollars | [View](https://stellar.expert/explorer/testnet/tx/d239868d79a657d3e577c23c00206855d3235e1d55545052f151c42b19bd6346) | `borrowing_locks_shares_in_the_borrowers_own_wallet` |
+| A locked share can't be moved. This transaction **failed**, as it should | [View](https://stellar.expert/explorer/testnet/tx/96cc21ced39e23c86afa301232d428a383d1cfe0bbb5299694d5818e9526927f) | `locked_shares_cannot_move_but_free_ones_can` |
+| Repaying unlocks every share | [View](https://stellar.expert/explorer/testnet/tx/b2e0e68f3115601e8336b4d91190c924ed7116f937a8f0a21438fc924edbd7ea) | `repaying_unlocks_everything_and_pays_everyone` |
+| Paying back half of a loan unlocks half of the shares | [View](https://stellar.expert/explorer/testnet/tx/fcadf5f38159308699e5680148014c963c920fb6c5571912ea7770a5d9ac8591) | `paying_part_unlocks_the_same_part` |
+| After the deadline, the approved buyer receives the shares | [View](https://stellar.expert/explorer/testnet/tx/fd30be667a4a700d8fdd653792e741e504c78e0d695f7c6cfb013c438a0b560c) | `default_repays_the_unapproved_lender_from_the_buyers_cash` |
+| The issuer can take back every pledged share | [View](https://stellar.expert/explorer/testnet/tx/37109803b179c953c25c28a51056ffdc7c732ee2e7173f2f7cf2bbd3942ae6ec) | `no_issuer_action_can_cost_the_lender_a_dollar` |
+| The lender is still repaid in full when that happens | [View](https://stellar.expert/explorer/testnet/tx/97dbbdc97a6a4858a4c54213824ecd7935f588ae0165a36527ebc81681290953) | `the_lender_is_repaid_even_if_the_issuer_removes_shares` |
+| The lender collects all four loans in full without ever being approved by the issuer | [View](https://stellar.expert/explorer/testnet/tx/23907d225fca2cce934c3f16d82219a4f54f4f5fc7321dc09833786e82b55122) | `default_repays_the_unapproved_lender_from_the_buyers_cash` |
+| With an ordinary loan, a lender who isn't approved receives nothing. This transaction **failed** because the fund refused it | [View](https://stellar.expert/explorer/testnet/tx/28392698ad2df3f7bfd60e60c63facb97f6251d27602572ecc943b3583dfd711) | `an_unapproved_lender_cannot_collect_a_missed_loan` |
+| A buyer who loses approval doesn't hold up the lender | [View](https://stellar.expert/explorer/testnet/tx/f4b20acd553045e7398e5c649cbce51338c9b87c9ca5a100c4bf672dad558e99) | `buyer_losing_approval_does_not_hurt_the_lender` |
+| That buyer receives the shares once approved again | [View](https://stellar.expert/explorer/testnet/tx/6f7ba99ff34779e2ac0a3323a3f539655d8fb80bafa0bdd07c883eca54a92616) | Same test |
+| Shares that weren't pledged stay free | [View](https://stellar.expert/explorer/testnet/tx/a2e790f32e10f51913de050b004e2d5fb363bd1e596f3e1f590d75290efe696f) | `default_leaves_unpledged_shares_free` |
+| **With a safe.** One signature moves the shares into the borrower's own safe and delivers the dollars | [View](https://stellar.expert/explorer/testnet/tx/7de7a20b9e734091aa524d428dd009db84306af6a43bc2af6ce66309c3c45338) | `borrowing_moves_the_pledged_shares_into_the_borrowers_own_safe` |
+| Repaying brings every share back | [View](https://stellar.expert/explorer/testnet/tx/a86e95d07ca06397f0ac9767506f9ed2ee2984522ff3b056e879ae1a2f765c4b) | `repaying_brings_every_share_back` |
+| The issuer can empty one borrower's safe without touching another's | [View](https://stellar.expert/explorer/testnet/tx/c70014c82219ce392cf1e6bbd5e472c2b0a98d3e38244d335e35260d03164772) | `taking_shares_from_one_borrower_never_touches_another` |
+| The lender is still repaid in full when that happens | [View](https://stellar.expert/explorer/testnet/tx/738f662df49714c3a039e360e3bc3e8d9c793334017c1556d306f69c823c2760) | `the_lender_is_repaid_even_if_the_issuer_takes_every_pledged_share` |
+| After the deadline, the buyer receives the shares in the safe | [View](https://stellar.expert/explorer/testnet/tx/f315316bf95875065e79dbf3a6e456d0cadd6fe0983be63c3ffde3da66b948a5) | `after_the_deadline_the_buyer_gets_the_shares_and_the_lender_the_cash` |
+| The lender collects all three loans with a wallet that can't hold the asset | [View](https://stellar.expert/explorer/testnet/tx/739f679f8216354a6886425dda7aad403131d0d412ee3b339e5cf968fed9e981) | Same test |
 | Nobody can take shares out of a safe directly |  | `nobody_can_take_shares_out_of_a_safe_directly` |
 | No share is lost and no lender goes unpaid, whatever order things happen in |  | `random_histories_never_lose_a_share_or_a_lenders_dollar` |
 | A loan closes even if the fund is paused or its rules stop working |  | `the_lender_is_repaid_even_if_the_fund_stops_working` |
 | Lenora can't touch shares nobody pledged |  | `it_cannot_take_shares_nobody_pledged` |
 | Lenora can't create, destroy or freeze anything |  | `it_has_no_issuer_powers` |
+| After any part payment, the buyer's cash still covers what is left |  | `what_is_left_is_always_covered` |
 | If the issuer withdraws Lenora's permission, a loan can still be repaid |  | `losing_the_issuers_permission_does_not_block_repayment` |
 | Cash always adds up |  | `random_histories_never_lose_or_create_cash` |
 | The website and the contract agree on the most someone can borrow |  | `the limit is always covered, and one unit more never is` |
@@ -65,13 +67,13 @@ The addresses are in [`deployments/testnet.json`](deployments/testnet.json) and 
 
 ## Your four questions
 
-**Does it build, run and do what the README says?** The three checks above answer this. GitHub also runs 60 contract tests, 22 website tests and the code checks on every change.
+**Does it build, run and do what the README says?** The three checks above answer this. GitHub also runs 67 contract tests, 29 website tests and the code checks on every change.
 
 **Is it new for Stellar?** Lenora combines two protections. The holder's shares are locked in their own wallet or in a safe of their own, and the lender is repaid from cash that was set aside before the loan began. Other teams here have built one or the other, and we haven't found a project that joins them. The part others can reuse is the `lien` role, which [any issuer can add](docs/issuers.md) and any lending contract can use.
 
 **Who is it for, and would they use it?** [This page](docs/market.md) counts the holders on Stellar's main network, explains what each of the three people gains, and works through the cost of a loan. It works with assets people already hold, such as USTRY and USDY, without a change by their issuers. No issuer has added the `lien` role yet.
 
-**Would another developer trust it and build on it?** [How Lenora is built](docs/architecture.md) sets out the design, the rules that must always hold and the test for each one. The loan contract is about 600 lines and has no owner. Support for ordinary assets was added beside it in two small contracts, and the loan contract didn't change by a single byte.
+**Would another developer trust it and build on it?** [How Lenora is built](docs/architecture.md) sets out the design, the rules that must always hold and the test for each one. The loan contract is under 700 lines and has no owner. Ordinary assets are handled beside it by two small contracts, and the loan contract runs the same code for both kinds of fund.
 
 ## Close projects in this hackathon
 

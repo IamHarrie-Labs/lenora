@@ -1,17 +1,17 @@
 {
-  "at": "2026-12-28T14:44:13.277Z",
+  "at": "2026-12-29T08:13:58.813Z",
   "ordinary": {
     "left": "3000000000",
     "paid": "0",
-    "openHash": "7de624fb53a4d185f83ee5cc82b562237494f1c7cc22409a579a5dcaeba5f8a8",
-    "closeHash": "9e5f427d2735cd8426cafff4bd2bcaf0dcf5e456afb3dfb91bae19c42a2bacb4"
+    "openHash": "2354b836583dca168a5a05b184950e9d9f03671ff8d1fadfef34d1d1c0e76d0e",
+    "closeHash": "821d2514711f7e96261767b3d85455bae874e078d58b0c89d50f2bf1522d4b36"
   },
   "lenora": {
     "kept": "3000000000",
     "paid": "2525000000",
     "delivered": "3000000000",
-    "openHash": "1dd944db7bae5c0b39ca12de0f296178b4cd5c480322cf14c8722664b951b5e8",
-    "closeHash": "bba3f76ab539a06943c2781888024ee215aa572edd195517a2f33b2d47f3f26d",
-    "paidHash": "f033bb48eac2079d2a75321dd2c350e58a88004a1796380573ae50bc46a940d8"
+    "openHash": "0386b39eaad87a7b2547af3ffe3c843d8acc724f222fde63390bc679a48b9c24",
+    "closeHash": "02ee68c0afd9a9517c63101e405aeb7805e81fd79cfd7c0179a61715290ea292",
+    "paidHash": "038ced0577704e23f7bea16e73b31b45ff74f38d403d84ceaf7e42cab20b4cfb"
   }
 }

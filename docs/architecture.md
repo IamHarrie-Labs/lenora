@@ -45,6 +45,7 @@ The loan contract asks a fund only a few questions, such as how many shares are 
 ```mermaid
 stateDiagram-v2
   [*] --> Open: borrow
+  Open --> Open: repay_part, which unlocks the same part
   Open --> Repaid: repay, before the deadline
   Open --> AwaitingUnlock: repay, while the fund refuses to unlock
   AwaitingUnlock --> Repaid: unlock
@@ -67,6 +68,8 @@ In both waiting states the money is already settled. Only the movement of shares
 
 **People collect their own money.** `repay` and `settle` record what each person is owed, and `withdraw` pays it. If the contract paid them directly, a lender could refuse the payment and force a default.
 
+**A loan can be repaid in parts.** `repay_part` takes any amount below the whole debt, unlocks the same part of the shares and gives the buyer back the cash those shares no longer need. Shares are rounded up in the loan's favour, so the cash that stays locked always covers what is still owed. If the fund won't unlock the shares, the payment is refused and nobody's money moves. Repaying in full still works in that case.
+
 **The fund is allowed to say no.** Unlocking and delivering shares can fail for reasons outside our control, such as a buyer who lost approval. We call the fund in a way that lets the money settle anyway, and record what is still to be done.
 
 **Everyone has their own counter.** An offer, bid or loan is named by its owner and that person's own running number. With one shared counter, two people acting at the same moment would collide and one of them would fail.
@@ -79,12 +82,13 @@ In both waiting states the money is already settled. Only the movement of shares
 |---|---|
 | The contract holds exactly the cash it owes | `random_histories_never_lose_or_create_cash` |
 | The locked shares are exactly those in unfinished loans | Same test |
+| After a part payment, the buyer's cash covers the rest | `what_is_left_is_always_covered` |
 | Nothing the issuer does can cost the lender a dollar | `no_issuer_action_can_cost_the_lender_a_dollar` |
 | A loan closes even if the fund stops working | `the_lender_is_repaid_even_if_the_fund_stops_working` |
 | No share in a safe appears, disappears or reaches the wrong person | `random_histories_never_lose_a_share_or_a_lenders_dollar` |
 | The website and the contract agree on the most someone can borrow | `web/test/money.test.js` |
 
-The first three rules are tested by playing random events in random order. The first two use 200 histories in which people borrow, repay, miss deadlines and lose approval. The third uses 150 in which the issuer also takes shares back, unlocks them and freezes wallets. The rule about safes uses 120 more, with two borrowers and an issuer who blocks wallets and empties safes.
+The first three rules are tested by playing random events in random order. The first two use 240 histories in which people borrow, repay in full or in part, miss deadlines and lose approval. The third uses 150 in which the issuer also takes shares back, unlocks them and freezes wallets. The rule about safes uses 120 more, with two borrowers and an issuer who blocks wallets and empties safes.
 
 ## Who has to be trusted
 

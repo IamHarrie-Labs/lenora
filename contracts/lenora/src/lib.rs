@@ -5,7 +5,7 @@
 //! * A buyer the issuer approved locks cash in a bid, at a fixed price per share.
 //! * A borrower takes both with one signature. Their shares are locked in their
 //!   own wallet and the cash arrives in the same transaction.
-//! * Repaid before the deadline, the shares unlock. Otherwise the buyer gets the
+//! * Repaid before the deadline, at once or in parts, the shares unlock. Otherwise the buyer gets the
 //!   shares and the buyer's cash repays the lender.
 //!
 //! A loan opens only if the buyer's locked cash covers everything owed, and that
@@ -58,6 +58,8 @@ pub enum LenoraError {
     NothingToUnlock = 16,
     /// The fund still refuses to unlock these shares.
     StillLocked = 17,
+    /// This would pay the whole loan, which is what `repay` is for.
+    NotAPart = 18,
 }
 
 /// Names an offer, bid or loan by who opened it and their own running count.
@@ -118,8 +120,10 @@ pub struct Loan {
     pub buyer: Address,
     pub shares: i128,
     pub principal: i128,
-    /// Principal plus interest.
+    /// What is still owed. It starts as principal plus interest.
     pub due: i128,
+    /// What `repay_part` has paid so far.
+    pub paid: i128,
     /// The buyer's cash locked for this loan.
     pub cover: i128,
     pub price: i128,
@@ -171,6 +175,17 @@ pub struct LoanOpened {
     pub principal: i128,
     pub due: i128,
     pub deadline: u64,
+}
+
+#[contractevent]
+pub struct LoanPartRepaid {
+    #[topic]
+    pub id: Id,
+    pub paid: i128,
+    /// Shares this payment unlocked.
+    pub shares: i128,
+    /// What is still owed.
+    pub due: i128,
 }
 
 #[contractevent]
@@ -328,6 +343,7 @@ impl Lenora {
             shares,
             principal,
             due,
+            paid: 0,
             cover,
             price: bid.price,
             deadline,
@@ -368,6 +384,43 @@ impl Lenora {
         LoanRepaid { id: loan_id, unlocked }.publish(e);
     }
 
+    /// Pay back some of the loan before the deadline, and unlock the same part of
+    /// the shares. The rest of the loan carries on with the same deadline.
+    ///
+    /// Shares are rounded against the borrower, so the buyer's cash that stays
+    /// locked always covers what is still owed. The buyer gets the rest back now.
+    ///
+    /// If the fund won't unlock the shares, nothing is paid. `repay` still works.
+    pub fn repay_part(e: &Env, loan_id: Id, amount: i128) {
+        let mut loan = Self::loan(e, loan_id.clone());
+        loan.borrower.require_auth();
+        require_open(e, &loan);
+        if e.ledger().timestamp() >= loan.deadline {
+            panic_with_error!(e, LenoraError::DeadlinePassed);
+        }
+        require_positive(e, amount);
+        if amount >= loan.due {
+            panic_with_error!(e, LenoraError::NotAPart);
+        }
+        let due = loan.due - amount;
+        let shares = (loan.shares * due + loan.due - 1) / loan.due;
+        let cover = shares * loan.price / PRICE_SCALE;
+        let freed = loan.shares - shares;
+
+        add_credit(e, &loan.lender, amount);
+        add_credit(e, &loan.buyer, loan.cover - cover);
+        cash_client(e).transfer(&loan.borrower, e.current_contract_address(), &amount);
+        if !release_lock(e, &loan.borrower, freed) {
+            panic_with_error!(e, LenoraError::StillLocked);
+        }
+        loan.shares = shares;
+        loan.due = due;
+        loan.paid += amount;
+        loan.cover = cover;
+        put(e, &Key::Loan(loan_id.clone()), &loan);
+        LoanPartRepaid { id: loan_id, paid: amount, shares: freed, due }.publish(e);
+    }
+
     /// Unlock shares that the fund wouldn't unlock when the loan was repaid.
     /// Anyone can call this once the cause is fixed.
     pub fn unlock(e: &Env, loan_id: Id) {
@@ -403,7 +456,7 @@ impl Lenora {
         let fund = fund_client(e);
         let shares = loan.shares.min(shares_in_wallet(e, &loan.borrower));
         let worth = shares * loan.price / PRICE_SCALE;
-        // `borrow` made sure that `cover` is at least `due`.
+        // `borrow` and `repay_part` make sure that `cover` is at least `due`.
         let to_lender = loan.due;
         let to_borrower = (worth - loan.due).max(0);
 

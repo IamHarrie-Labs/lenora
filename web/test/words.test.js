@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { deadlineFile, remindBefore } from '../src/calendar.js'
-import { parse, part, percent, plain, term, until, usd } from '../src/format.js'
+import { parse, part, partInCents, percent, plain, term, until, usd } from '../src/format.js'
 import { STATUS } from '../src/lenora.js'
 import { ONE } from '../src/money.js'
 import { explain, REASONS } from '../src/terms.js'
@@ -34,6 +34,8 @@ test('quick amounts are tidy and never more than there is', () => {
   assert.equal(part(5n * ONE, 2n), 2n * ONE)
   assert.equal(part(ONE, 4n), ONE / 4n)
   assert.equal(part(1_234_567n, 1n), 1_234_567n)
+  assert.equal(partInCents(1_952_925_000n, 2n), 976_400_000n)
+  assert.equal(partInCents(1_952_925_001n, 1n), 1_952_925_001n)
 })
 
 test('money, rates and times read plainly', () => {

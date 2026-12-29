@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { deadlineLink } from './calendar.js'
 import { contractUrl } from './chain.js'
 import { fundOf } from './funds.js'
-import { borrow, deliver, repay, settleWhenDue, unlock } from './lenora.js'
+import { borrow, deliver, repay, repayPart, settleWhenDue, unlock } from './lenora.js'
 import { idKey } from './market.js'
+import { afterPart } from './money.js'
 import { buyers, lengths, mostFor, priceUp, reach, usual } from './terms.js'
 import { Started, startedAll } from './Profile.jsx'
 import {
@@ -18,6 +19,7 @@ import {
   Money,
   parse,
   part,
+  partInCents,
   percent,
   plain,
   Rows,
@@ -35,8 +37,66 @@ const OPEN = 0,
   DELIVERY = 3,
   UNLOCK = 4
 
+/** Pay any amount of a loan. The most it takes is the whole loan, which closes it. */
+function PayPart({ loan, account, onDone }) {
+  const { unit, safes } = fundOf(loan.id)
+  const { run, signer, busy, wallet } = account
+  const most = wallet.cash < loan.due ? wallet.cash : loan.due
+  const [text, setText] = useState(() => plain(partInCents(most, 2n)))
+  const amount = parse(text)
+  const error =
+    text &&
+    (amount === null
+      ? 'Enter an amount.'
+      : amount > loan.due
+        ? `You owe ${usd(loan.due)}.`
+        : amount > wallet.cash
+          ? `You have ${usd(wallet.cash)}.`
+          : '')
+  const good = amount > 0n && !error
+  const next = good ? afterPart(loan, amount) : { due: loan.due, freed: 0n }
+  const submit = async (e) => {
+    e.preventDefault()
+    const done = await run(
+      'Paying your loan',
+      `${next.due ? 'Paid' : 'Repaid'}. ${units(next.freed)} ${unit} ${safes ? 'came back to your wallet' : 'unlocked'}.`,
+      () => (next.due ? repayPart(signer, loan.id, amount) : repay(signer, loan.id)),
+    )
+    if (done) onDone()
+  }
+  return (
+    <form className="pay" onSubmit={submit}>
+      <Field
+        id={`pay-${idKey(loan.id)}`}
+        label="Dollars to pay now"
+        unit="USD"
+        value={text}
+        onChange={setText}
+        error={error}
+        whole={most}
+        split={partInCents}
+      />
+      <Rows
+        items={[
+          ['Unlocks now', `${units(next.freed)} ${unit}`],
+          ['Still to repay', usd(next.due), true],
+        ]}
+      />
+      <div className="pay-act">
+        <button className="button" disabled={!good || Boolean(busy)}>
+          {good ? `Pay ${usd(amount)}` : 'Pay'}
+        </button>
+        <button type="button" className="button plain" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
 export function LoanRow({ loan, account, as = 'borrower' }) {
   const now = useNow()
+  const [paying, setPaying] = useState(false)
   const { run, signer, busy, wallet, market } = account
   const { unit, safes } = fundOf(loan.id)
   const ends = Number(loan.deadline) * 1000,
@@ -53,7 +113,10 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
       {label}
     </button>
   )
-  const short = as === 'borrower' && loan.status === OPEN && wallet.cash < loan.due
+  const mine = as === 'borrower' && loan.status === OPEN && !late
+  const short = mine && wallet.cash < loan.due
+  // A finished loan shows everything that was paid for it, including earlier parts.
+  const closed = loan.status === REPAID || loan.status === UNLOCK || (as === 'lender' && loan.status !== OPEN)
   const shares = `${units(loan.shares)} ${unit}`
   const owing =
     loan.status === REPAID || loan.status === UNLOCK
@@ -74,8 +137,9 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
   return (
     <li className={loan.status === OPEN && !late && left < 86_400_000 ? 'loan soon' : 'loan'}>
       <div className="loan-main">
-        <p className="amount">{usd(loan.due)}</p>
+        <p className="amount">{usd(closed ? loan.due + loan.paid : loan.due)}</p>
         <p>{owing}</p>
+        {loan.status === OPEN && loan.paid > 0n && <p>{usd(loan.paid)} already paid</p>}
         {badge && <span className="badge">{badge}</span>}
       </div>
       <div className="loan-time">
@@ -88,17 +152,26 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
         {loan.status === OPEN && !late && opened && <Clock from={opened} to={ends} now={now} />}
       </div>
       <div className="loan-act">
-        {as === 'borrower' &&
-          loan.status === OPEN &&
-          !late &&
+        {mine &&
           !short &&
+          !paying &&
           act(
             `Repay ${usd(loan.due)}`,
             'Repaying your loan',
             safes ? `Repaid. Your ${unit} is back in your wallet.` : 'Repaid. Your shares are unlocked.',
             () => repay(signer, loan.id),
           )}
-        {as === 'borrower' && loan.status === OPEN && left > 3_600_000 && (
+        {mine && !paying && wallet.cash > 0n && (
+          <button
+            type="button"
+            className="button plain"
+            disabled={Boolean(busy)}
+            onClick={() => setPaying(true)}
+          >
+            Pay part
+          </button>
+        )}
+        {mine && !paying && left > 3_600_000 && (
           <a
             className="remind"
             download="lenora-deadline.ics"
@@ -112,7 +185,7 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
             <Icon name="calendar" /> Add to calendar
           </a>
         )}
-        {short && !late && <p className="note bad">You need {usd(loan.due - wallet.cash)} more</p>}
+        {short && !paying && <p className="note bad">You need {usd(loan.due - wallet.cash)} more</p>}
         {late &&
           act(
             'Close the loan',
@@ -137,6 +210,7 @@ export function LoanRow({ loan, account, as = 'borrower' }) {
             true,
           )}
       </div>
+      {mine && paying && <PayPart loan={loan} account={account} onDone={() => setPaying(false)} />}
     </li>
   )
 }

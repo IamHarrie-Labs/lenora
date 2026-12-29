@@ -135,7 +135,7 @@ export const TxLink = ({ hash, test, children }) => (
 )
 
 /** `whole` is everything they could enter, which adds quick 25%, 50% and Max buttons. */
-export function Field({ label, unit, value, onChange, hint, error, whole = 0n, onMax, id }) {
+export function Field({ label, unit, value, onChange, hint, error, whole = 0n, split = part, onMax, id }) {
   return (
     <div className="field">
       <div className="field-top">
@@ -158,7 +158,7 @@ export function Field({ label, unit, value, onChange, hint, error, whole = 0n, o
                 key={name}
                 type="button"
                 aria-label={`${name} of what you have`}
-                onClick={() => onChange(plain(part(whole, n)))}
+                onClick={() => onChange(plain(split(whole, n)))}
               >
                 {name}
               </button>

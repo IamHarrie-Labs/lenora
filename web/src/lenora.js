@@ -65,6 +65,8 @@ export async function borrow(borrower, { offer, bid, shares, principal }) {
 export const tryToMoveLocked = (borrower, to, amount) => submitTransferAnyway(borrower, ids.fund, to, amount)
 
 export const repay = (borrower, loan) => on(borrower, loan, 'repay')
+export const repayPart = (borrower, loan, amount) =>
+  call(borrower, loan.at, 'repay_part', idOf(loan), i128(amount))
 
 /**
  * If the buyer can't receive the shares, the token rolls the delivery back and
