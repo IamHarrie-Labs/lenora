@@ -103,8 +103,8 @@ function Film() {
           <a className="button" href="/app">
             Open the app
           </a>
-          <a className="button plain" href="/proof">
-            See the proof
+          <a className="button plain" href={isTest ? '/try' : '/proof'}>
+            {isTest ? 'Try to break a loan' : 'See the proof'}
           </a>
         </p>
         <Strip />

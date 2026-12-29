@@ -33,11 +33,18 @@ export async function openLoan(onStep = () => {}) {
     postBid(buyer, { cash: EXPECTED.cover, ...TERMS }),
   ])
   const opened = await borrow(borrower, { offer: offer.value, bid: bid.value, ...LOAN })
-  const [held, lent, { deadline }] = await Promise.all([has(borrower), has(lender), getLoan(opened.value)])
+  const [held, lent, { deadline }, now] = await Promise.all([
+    has(borrower),
+    has(lender),
+    getLoan(opened.value),
+    ledgerTime(),
+  ])
   return {
     people,
     loan: opened.value,
     deadline: Number(deadline),
+    // The same moment on this device's clock, which may not agree with the ledger's.
+    ends: Date.now() + (Number(deadline) - now) * 1000,
     shares: held.shares,
     locked: held.locked,
     cash: lent.cash,

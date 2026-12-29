@@ -274,6 +274,8 @@ export function createShell(canvas, { shadow = 0.2 } = {}) {
   function draw(pose, sway = { x: 0, y: 0 }, breath = 0) {
     top.rotation.x = -(pose.open + (pose.open > 0.3 ? breath * 0.02 : 0))
     pearl.position.set(...path(pose.out))
+    // `away` rolls it on past the end of its path, out of the picture.
+    pearl.position.x += pose.away ?? 0
     shell.rotation.y = pose.turn + sway.x
     const wide = Math.max(1, 1.25 / camera.aspect)
     const d = 9.6 * pose.dist * wide,
