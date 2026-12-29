@@ -5,6 +5,7 @@ import { fundOf } from './funds.js'
 import { borrow, deliver, repay, repayPart, settleWhenDue, unlock } from './lenora.js'
 import { idKey } from './market.js'
 import { afterPart } from './money.js'
+import { isTest } from './network.js'
 import { buyers, lengths, mostFor, priceUp, reach, usual } from './terms.js'
 import { Started, startedAll } from './Profile.jsx'
 import {
@@ -375,7 +376,13 @@ function Holding({ account, preview, owed, next }) {
   const most = reach(free, usual(lengths(market.offers, me)), bid)
   const [title, amount, note] =
     shares <= 0n
-      ? ['You can borrow up to', 0n, `This wallet holds no ${fund.title} yet.`]
+      ? [
+          'You can borrow up to',
+          0n,
+          isTest
+            ? `This wallet holds no ${fund.title} yet.`
+            : `Swap some XLM or USDC for ${fund.title} in your wallet to begin.`,
+        ]
       : free <= 0n
         ? ['You owe', owed, `All ${units(shares)} ${fund.unit} are locked until you repay.`]
         : ['You can borrow up to', most, !bid && 'No buyer has cash ready.']

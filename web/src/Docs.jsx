@@ -114,7 +114,8 @@ const SECTIONS = [
           rows={[
             [
               'In your own wallet',
-              'Some funds have a token that can lock part of a balance. The shares stay exactly where they are. The Lenora Fund works this way.',
+              'Some funds have a token that can lock part of a balance. The shares stay exactly where they are.' +
+                (ids.fund ? ' The Lenora Fund works this way.' : ''),
             ],
             [
               'In a safe of your own',
@@ -142,7 +143,10 @@ const SECTIONS = [
     'How to borrow',
     () => (
       <>
-        <p>You need a Lenora account or a Stellar wallet that holds shares in the fund.</p>
+        <p>
+          {isTest ? 'You need a Lenora account or a Stellar wallet that' : 'You need a Stellar wallet that'}{' '}
+          holds shares in the fund.
+        </p>
         <Steps
           items={[
             [
@@ -341,7 +345,7 @@ const SECTIONS = [
         </p>
         <pre tabIndex="0">
           <code>{`stellar contract invoke \\
-  --id ${ids.lenora} \\
+  --id ${ids.lenora ?? funds[0]?.lenora} \\
   --network ${networkName} --source YOUR_KEY --send=no \\
   -- config`}</code>
         </pre>

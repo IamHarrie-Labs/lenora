@@ -28,7 +28,8 @@ import {
 } from './ui.jsx'
 
 const DAY = 86_400n
-const SMALL = 20n * ONE // other people’s leftovers below this stay out of the lists
+// On testnet, other people’s leftovers below this stay out of the lists.
+const SMALL = isTest ? 20n * ONE : 1n
 const yearly = (bps, secs) => percent(Math.round((bps * 365) / (Number(secs) / 86_400)))
 const bpsOf = (text) => {
   const n = parse(text)
@@ -341,7 +342,7 @@ export function Back({ account }) {
           <tr key={idKey(b.id)}>
             <td>{usd(b.price)}</td>
             <td className="num">{percent(b.fee_bps)}</td>
-            <td className="num extra">{units((b.cash / b.price) * ONE)}</td>
+            <td className="num extra">{units((b.cash * ONE) / b.price)}</td>
             <td className="num">{usd(b.cash)}</td>
             <td className="extra">
               <Who address={b.buyer} me={me} />

@@ -129,6 +129,9 @@ const FACTS = [
   ['Admin keys', 'None'],
 ]
 
+/** Market totals say little until this many loans have been opened. */
+const ENOUGH_LOANS = 10
+
 /** Five facts under the opening screen. Phones have room for the first two. */
 function Strip() {
   const [figures, setFigures] = useState([])
@@ -140,6 +143,7 @@ function Strip() {
       .then((m) => m.readMarket())
       .then(
         (m) =>
+          m.loans.length >= ENOUGH_LOANS &&
           setFigures([
             ['Ready to borrow', sum(m.offers)],
             ['Locked by buyers', sum(m.bids)],

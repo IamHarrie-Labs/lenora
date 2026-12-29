@@ -11,8 +11,8 @@ import { network } from '../web/src/network.js'
 
 /** Recorded loans, and the public server that can confirm them. */
 const saved = [
-  ['proof', network.horizon],
-  ['proof-safe', network.horizon],
+  ['proof', 'https://horizon-testnet.stellar.org'],
+  ['proof-safe', 'https://horizon-testnet.stellar.org'],
   ['proof-mainnet', 'https://horizon.stellar.org'],
 ]
   .map(([name, horizon]) => ({ name, horizon, file: `deployments/${name}.json` }))
@@ -52,7 +52,7 @@ async function codeOf(contract) {
 const hasRole = async (who, role) => (await read(ids.fund, 'has_role', addr(who), sym(role))) != null
 
 console.log(`\nLenora on Stellar ${network.label.toLowerCase()}\n\nThe code that is running`)
-for (const [name, file] of Object.entries(FILES)) {
+for (const [name, file] of Object.entries(ids.fund ? FILES : {})) {
   await check(
     `${file} runs the build recorded in deployments`,
     async () => (await codeOf(ids[name])) === network.deployment.wasmHashes[file],
@@ -67,12 +67,14 @@ for (const { title, lenora, safes } of safeFunds) {
 }
 
 console.log('\nWhat Lenora is allowed to do')
-await check('Lenora holds the narrow lien role on the fund', () => hasRole(ids.lenora, 'lien'))
-await check("Lenora doesn't hold the issuer's role", async () => !(await hasRole(ids.lenora, 'manager')))
-await check('Lenora is tied to this fund and this dollar for good', async () => {
-  const { fund, cash } = await read(ids.lenora, 'config')
-  return new Address(fund).toString() === ids.fund && new Address(cash).toString() === ids.dollar
-})
+if (ids.fund) {
+  await check('Lenora holds the narrow lien role on the fund', () => hasRole(ids.lenora, 'lien'))
+  await check("Lenora doesn't hold the issuer's role", async () => !(await hasRole(ids.lenora, 'manager')))
+  await check('Lenora is tied to this fund and this dollar for good', async () => {
+    const { fund, cash } = await read(ids.lenora, 'config')
+    return new Address(fund).toString() === ids.fund && new Address(cash).toString() === ids.dollar
+  })
+}
 
 for (const { title, token, lenora, safes } of safeFunds) {
   await check(`Lenora for ${title} and its safes name each other for good`, async () => {

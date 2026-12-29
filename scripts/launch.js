@@ -172,6 +172,8 @@ if (code) {
   const salts = state.salts[code].map((s) => Buffer.from(s, 'hex'))
   const { lenora, safes } = await openFund(key, { asset: token, dollar: done.dollar, salts, once })
   state.funds = [...(state.funds ?? []), { code, issuer: asset.getIssuer(), token, lenora, safes }]
+  // The site looks here first, so our own offers show even when nothing happened lately.
+  state.makers = [...new Set([...(state.makers ?? []), payer])]
   state.deployedAt ??= new Date().toISOString()
   save()
   console.log(`\nLenora for ${code}: ${contractUrl(lenora)}`)

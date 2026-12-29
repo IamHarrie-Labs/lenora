@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { isLive, network } from './network.js'
+import { isLive, isTest, network } from './network.js'
 import { Stage } from './Stage.jsx'
 import { explain } from './terms.js'
 import { Icon, Mark } from './ui.jsx'
@@ -60,9 +60,11 @@ export function Gate({ onEnter }) {
               {passkeys
                 ? 'All you need is your fingerprint, your face or your device PIN. Nothing moves until you confirm it.'
                 : 'Your wallet is your login. Nothing moves without your signature.'}
+              {!isTest &&
+                ' We are working towards an independent audit, so please start with a small amount.'}
             </p>
           ) : (
-            <p>Lenora will open on {network.label} when the first fund issuer gives it permission.</p>
+            <p>Lenora is getting ready to open on Stellar {network.label.toLowerCase()}.</p>
           )}
           {isLive && passkeys && (
             <div className="passkey">

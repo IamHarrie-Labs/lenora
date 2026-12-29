@@ -62,7 +62,7 @@ const SECTIONS = [
                 Request
               </button>
             ) : (
-              <Approval ok={mainHolding(account)?.approved} />
+              <Approval held={mainHolding(account)} />
             )}
           </Row>
         </div>

@@ -129,7 +129,14 @@ export function Address({ account }) {
   )
 }
 
-export const Approval = ({ ok }) => (ok ? <span>Approved</span> : <span className="badge">Not approved</span>)
+export const Approval = ({ held }) =>
+  held?.approved ? (
+    <span>Approved</span>
+  ) : held?.needsAsset ? (
+    <span>Not added yet</span>
+  ) : (
+    <span className="badge">Not approved</span>
+  )
 
 const mine = ({ market, me }) => ({
   borrowed: market.loans.filter((l) => l.borrower === me),
@@ -207,7 +214,7 @@ export function Profile({ account }) {
             <Name account={account} />
           </h1>
           <Address account={account} />
-          {!mainHolding(account).approved && <Approval />}
+          {!mainHolding(account).approved && <Approval held={mainHolding(account)} />}
         </div>
         <Stats
           items={[

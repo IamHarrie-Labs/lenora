@@ -292,7 +292,7 @@ function Desk({ path, signer, onLeave }) {
         {!empty && status === 'new' && (
           <section className="setup">
             <h1>This wallet has no XLM.</h1>
-            <p>Send it a little XLM to open the account, then come back.</p>
+            <p>Send it about 5 XLM to open the account, then come back.</p>
           </section>
         )}
       </main>

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { isTest } from './network.js'
 import { addressTrouble, anyTrader, lookUp, TERMS } from './realfunds.js'
 import { explain } from './terms.js'
 import { Icon, percent, short, units, usd } from './ui.jsx'
@@ -7,8 +8,12 @@ function Found({ address, funds }) {
   if (!funds.length)
     return (
       <p className="lead">
-        {short(address)} doesn’t hold USTRY, USDY or BENJI yet. You can still <a href="/app">try a loan</a>{' '}
-        with test shares.
+        {short(address)} doesn’t hold USTRY, USDY or BENJI yet.{' '}
+        {isTest && (
+          <>
+            You can still <a href="/app">try a loan</a> with test shares.
+          </>
+        )}
       </p>
     )
   const total = funds.reduce((sum, f) => sum + f.most, 0n)
