@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { WalletCheck } from './Check.jsx'
 import { isLive, isTest } from './network.js'
 import recorded from './recorded.json'
 import { Stage } from './Stage.jsx'
@@ -236,7 +237,11 @@ function Versus() {
         </article>
       </div>
       <p className="more">
-        <a href="/proof">Follow both loans step by step</a>
+        {isTest ? (
+          <a href="/try">Take the shares back yourself</a>
+        ) : (
+          <a href="/proof">Follow both loans step by step</a>
+        )}
       </p>
     </section>
   )
@@ -427,6 +432,7 @@ export default function Home() {
       <Film />
       <Versus />
       <Slips />
+      <WalletCheck />
       <Trust />
       <section className="finish">
         <h2>Your fund can stay where it is.</h2>

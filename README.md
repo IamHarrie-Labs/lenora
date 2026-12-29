@@ -40,7 +40,11 @@ Lenora joins two protections that we haven't found together in another project o
 
 ## See the proof
 
-Each of these is a transaction on Stellar's public ledger, recorded on 28 December 2026.
+You can [take the shares back yourself](https://uselenora.vercel.app/try). The page opens a real test loan, lets you play the issuer and remove every share behind it, and shows what the lender receives. It takes about two minutes and you don't need a wallet.
+
+You can also [check any Stellar address](https://uselenora.vercel.app/check) to see the USTRY, USDY and BENJI it really holds on the main network and what those shares could borrow.
+
+Each of these is a transaction on Stellar's public ledger, recorded on 29 December 2026.
 
 | What happened | Transaction |
 |---|---|
@@ -142,7 +146,7 @@ npm run first-loan -- USTRY --rehearse  # one small loan, opened and repaid
 | Command | What it does |
 |---|---|
 | `cargo test --workspace` | Runs the 67 contract tests |
-| `npm test` | Runs the 29 website tests |
+| `npm test` | Runs the 31 website tests |
 | `npm run lint` | Checks the website and script code |
 | `npm run verify` | Compares this repository with the public ledger |
 | `npm run market-size` | Counts who holds regulated funds on Stellar's main network |

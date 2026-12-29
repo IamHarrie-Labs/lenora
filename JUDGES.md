@@ -20,6 +20,8 @@ npm run verify
 
 You can also post an offer in **Lend** or stand behind loans in **Buy**. **Activity** links to every transaction.
 
+**In two minutes, as the issuer.** Open [Take the shares back](https://uselenora.vercel.app/try), start a loan and remove every share behind it. The lender is still repaid in full, and the page links to each transaction.
+
 **In four minutes, with four new loans of your own.** This opens them on testnet, checks every balance and prints a link to every transaction.
 
 ```sh
@@ -67,7 +69,7 @@ The addresses are in [`deployments/testnet.json`](deployments/testnet.json) and 
 
 ## Your four questions
 
-**Does it build, run and do what the README says?** The three checks above answer this. GitHub also runs 67 contract tests, 29 website tests and the code checks on every change.
+**Does it build, run and do what the README says?** The three checks above answer this. GitHub also runs 67 contract tests, 31 website tests and the code checks on every change.
 
 **Is it new for Stellar?** Lenora combines two protections. The holder's shares are locked in their own wallet or in a safe of their own, and the lender is repaid from cash that was set aside before the loan began. Other teams here have built one or the other, and we haven't found a project that joins them. The part others can reuse is the `lien` role, which [any issuer can add](docs/issuers.md) and any lending contract can use.
 
