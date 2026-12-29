@@ -1,4 +1,4 @@
-import '@fontsource-variable/instrument-sans/wght.css'
+import '@fontsource-variable/plus-jakarta-sans/wght.css'
 import './style.css'
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'

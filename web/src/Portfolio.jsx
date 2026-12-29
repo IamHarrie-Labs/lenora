@@ -68,7 +68,7 @@ function PayPart({ loan, account, onDone }) {
     <form className="pay" onSubmit={submit}>
       <Field
         id={`pay-${idKey(loan.id)}`}
-        label="Dollars to pay now"
+        label="Pay now"
         unit="USD"
         value={text}
         onChange={setText}
