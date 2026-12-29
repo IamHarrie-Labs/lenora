@@ -123,20 +123,17 @@ function Film() {
 
 const FACTS = [
   ['Interest', 'Fixed'],
-  ['Signatures to borrow', 'One'],
   ['Margin calls', 'None'],
+  ['Signatures to borrow', 'One'],
   ['Price feeds', 'None'],
-  ['Your shares', 'In your wallet or your own safe'],
-  ['Buyer’s cash', 'Locked first'],
   ['Admin keys', 'None'],
-  ['Built on', 'Stellar'],
 ]
 
-/** A strip that moves by itself and waits while you point at it. */
+/** Five facts under the opening screen. Phones have room for the first two. */
 function Strip() {
   const [figures, setFigures] = useState([])
   useEffect(() => {
-    // Market totals join the strip when they are real money.
+    // Market totals come first when they are real money.
     if (!isLive || isTest) return
     const sum = (list) => usd(list.reduce((n, x) => n + x.cash, 0n))
     import('./market.js')
@@ -151,22 +148,16 @@ function Strip() {
         () => {},
       )
   }, [])
-  const row = (hidden) => (
-    <dl aria-hidden={hidden || undefined}>
-      {[...figures, ...FACTS].map(([k, v]) => (
-        <div key={k}>
-          <dt>{k}</dt>
-          <dd>{v}</dd>
-        </div>
-      ))}
-    </dl>
-  )
   return (
     <div className="strip">
-      <div>
-        {row(false)}
-        {row(true)}
-      </div>
+      <dl>
+        {[...figures, ...FACTS].slice(0, FACTS.length).map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   )
 }
@@ -214,7 +205,7 @@ function Versus() {
       <div className="duel">
         <article>
           <h3>Ordinary loan</h3>
-          <p className="huge">$0</p>
+          <p className="huge">$0.00</p>
           <p>
             The fund refused to hand its shares to a lender it hadn’t approved, so the lender got nothing.{' '}
             <TxLink test hash={ordinary.closeHash}>
@@ -378,46 +369,14 @@ function Slips() {
   )
 }
 
-// ---- Safety, lit as you read ----
-
-const TRUST =
-  'The money that repays your lender is set aside before the loan opens. Lenora never looks at market prices, so a bad day can’t force a sale of your fund. A payment made on time can’t be refused, and nobody holds a key that could change your terms.'.split(
-    ' ',
-  )
-
 function Trust() {
-  const text = useRef(null)
-  useEffect(() => {
-    const words = [...text.current.children]
-    let frame = 0
-    const light = () => {
-      frame = 0
-      const box = text.current.getBoundingClientRect()
-      const lit = calm()
-        ? words.length
-        : clamp((innerHeight * 0.86 - box.top) / (box.height + innerHeight * 0.3), 0, 1) * words.length
-      words.forEach((w, i) => w.classList.toggle('lit', i < lit))
-    }
-    const ask = () => {
-      frame ||= requestAnimationFrame(light)
-    }
-    light()
-    addEventListener('scroll', ask, { passive: true })
-    addEventListener('resize', ask)
-    return () => {
-      cancelAnimationFrame(frame)
-      removeEventListener('scroll', ask)
-      removeEventListener('resize', ask)
-    }
-  }, [])
   return (
     <section className="trust">
       <h2>Why you can rely on it</h2>
-      <p className="sr">{TRUST.join(' ')}</p>
-      <p ref={text} aria-hidden="true">
-        {TRUST.map((w, i) => (
-          <span key={i}>{w} </span>
-        ))}
+      <p>
+        The money that repays your lender is set aside before the loan opens. Lenora never looks at market
+        prices, so a bad day can’t force a sale of your fund. A payment made on time can’t be refused, and
+        nobody holds a key that could change your terms.
       </p>
       <a className="button plain" href="/security">
         Read how you’re protected
