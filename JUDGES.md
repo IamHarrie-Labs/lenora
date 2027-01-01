@@ -71,21 +71,23 @@ The addresses are in [`deployments/testnet.json`](deployments/testnet.json) and 
 
 **Does it build, run and do what the README says?** The three checks above answer this. GitHub also runs 67 contract tests, 31 website tests and the code checks on every change.
 
-**Is it new for Stellar?** Lenora combines two protections. The holder's shares are locked in their own wallet or in a safe of their own, and the lender is repaid from cash that was set aside before the loan began. Other teams here have built one or the other, and we haven't found a project that joins them. The part others can reuse is the `lien` role, which [any issuer can add](docs/issuers.md) and any lending contract can use.
+**Is it new for Stellar?** Lenora locks shares inside the wallet the issuer has already approved, and repays the lender from cash that was set aside before the loan began. The `lien` role makes this possible. The fund's token keeps its own record of what each holder signed for, so even a faulty lending contract can't reach any other share. [Any issuer can add the role](docs/issuers.md) and any lending contract can use it. Several teams here are working on the same problem, and the table below explains how we differ.
 
 **Who is it for, and would they use it?** [This page](docs/market.md) counts the holders on Stellar's main network, explains what each of the three people gains, and works through the cost of a loan. It works with assets people already hold, such as USTRY and USDY, without a change by their issuers. No issuer has added the `lien` role yet.
 
-**Would another developer trust it and build on it?** [How Lenora is built](docs/architecture.md) sets out the design, the rules that must always hold and the test for each one. The loan contract is under 700 lines and has no owner. Ordinary assets are handled beside it by two small contracts, and the loan contract runs the same code for both kinds of fund.
+**Would another developer trust it and build on it?** [How Lenora is built](docs/architecture.md) sets out the design, the rules that must always hold and the test for each one. [How Lenora protects people](docs/security.md) lists what someone might try and what stops them. The loan contract is under 700 lines and has no owner. Ordinary assets are handled beside it by two small contracts, and the loan contract runs the same code for both kinds of fund.
 
 ## Close projects in this hackathon
 
-Several teams are working on this problem, and we learned from reading their work. This is how we understand the differences from their public pages on 28 December 2026.
+Several teams are working on this problem, and we learned from reading their work. This is how we understand the differences from their public pages between 28 December 2026 and 1 January 2027.
 
 | Project | How it works | How Lenora differs |
 |---|---|---|
 | Lienhold | The fund's token keeps a record of pledges, and the shares stay in the holder's wallet. A lender who isn't repaid collects shares | Lenora's lender collects dollars, so they don't need the issuer's approval and don't carry a fall in the price. In return a buyer has to set cash aside. Lienhold also offers margin calls and a public record of who is owed first, which Lenora does not have |
 | Perihelion | A buyer's locked cash repays a Blend pool if the shares are frozen or taken back | The lender has the same protection here. Lenora's lender and borrower also agree a fixed rate and length with each other, without a pool |
-| Stayput | Shares are locked in a new account that belongs to the borrower, with a buyer's cash locked in advance | For ordinary assets the two are close, since Lenora also keeps the shares in a contract that belongs to one borrower. For funds that add the `lien` role, Lenora goes further and locks them in the wallet the issuer has already approved |
+| Stayput | Shares are locked in a new account that belongs to the borrower, with a buyer's cash locked in advance | This is the closest to Lenora, and for ordinary assets the two are alike. Stayput asks the issuer to approve a new account for each borrower. For funds that add the `lien` role, Lenora locks the shares in the wallet the issuer has already approved |
+| Afterhours | A pool lends until the fund next opens, and a missed loan is repaid by redeeming shares with the fund | Lenora's lender is repaid from cash that is already locked, so they don't wait for the fund to open |
+| Outro | Buyers lock cash in advance so that a Blend pool can clear a bad loan against a fund | Lenora doesn't use a pool. The shares stay in the holder's wallet or in a safe of their own |
 | Oriel | Shares are locked in an Oriel account, and some can be sold if the price falls too far | Lenora reads no price, so only the deadline can end a loan |
 | Overdose | Fund shares go into a Blend pool with an approved liquidator | Lenora never pools shares. They stay in the holder's wallet or in a safe of their own |
 | Pawn Ticket | The contract holds the token until a fixed date, and the lender receives it if the loan isn't repaid | Lenora's lender is repaid in dollars, so they don't need to be an approved holder |

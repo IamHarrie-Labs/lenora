@@ -100,6 +100,8 @@ The first three rules are tested by playing random events in random order. The f
 | Lender | Refuse to be paid | They are credited, so the loan closes anyway |
 | Lenora's authors | Nothing | The loan contract has no owner |
 
+[How Lenora protects people](security.md) goes through this in more detail, with a test for each case.
+
 A buyer should know the issuer they are standing behind. If an issuer moved a borrower to a new wallet during a loan, for example, the shares would leave the old wallet and the buyer would have to settle that with the issuer.
 
 ## Where things are

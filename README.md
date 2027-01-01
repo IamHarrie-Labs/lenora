@@ -15,6 +15,16 @@ It does this by bringing in a third person. Before your loan begins, a buyer the
 
 Lenora is live on Stellar testnet and was built for Stellar Hacks: Full Orbit. We are working towards an independent audit, which comes before mainnet.
 
+## Lenora in one minute
+
+| Question | Answer | See for yourself |
+|---|---|---|
+| Who is it for? | People who hold a tokenized fund and need dollars for a few days or weeks | [Who holds these funds](docs/market.md) |
+| Does it work? | Open a loan, play the issuer, take back every share, and watch the lender still be repaid | [Try it in two minutes](https://uselenora.vercel.app/try), without a wallet |
+| Can you check it? | One command compares the running code and 18 recorded transactions with the public ledger, and needs no keys | `npm run verify` |
+| How is it tested? | 67 contract tests and 31 website tests run on every change. Three of them play 510 random loan histories, and in 270 of those the issuer also takes shares back or blocks wallets | [How Lenora protects people](docs/security.md) |
+| Can others use it? | Any issuer can add the `lien` role, and any lending contract can use it | [Guide for issuers](docs/issuers.md) |
+
 ## The problem we work on
 
 A tokenized fund is an ordinary fund whose shares are recorded on a public ledger. The company behind it, called the issuer, usually has to know who holds each share, and it can take shares back when the law requires it.
@@ -25,7 +35,7 @@ The holders are already here. On Stellar's main network, Franklin Templeton's BE
 
 ## What is new
 
-Lenora joins two protections that we haven't found together in another project on Stellar. The holder's shares are kept apart and safe, and the lender is certain of the dollars.
+Lenora joins two protections. The holder's shares are kept apart and safe, and the lender is certain of the dollars. What we add to Stellar is a way to do this inside the wallet the issuer has already approved, so the holder doesn't need a new account and the issuer doesn't have to approve one.
 
 **Your shares are never mixed with anyone else's.** Lenora has no pool of collateral. What happens to your shares depends on the kind of fund you hold, and both kinds run today.
 
@@ -151,7 +161,7 @@ npm run first-loan -- USTRY --rehearse  # one small loan, opened and repaid
 | `npm run verify` | Compares this repository with the public ledger |
 | `npm run market-size` | Counts who holds regulated funds on Stellar's main network |
 
-The contract tests include 510 random histories. In 270 of them the issuer takes shares back and blocks wallets in random order, and the lender is always repaid to the last unit. The website's tests check that its sums match the contract's, because someone decides what to sign from those numbers.
+The contract tests include 510 random histories. In 270 of them the issuer takes shares back and blocks wallets in random order, and the lender is always repaid to the last unit. [How Lenora protects people](docs/security.md) lists what someone might try, what stops them and the test for each. The website's tests check that its sums match the contract's, because someone decides what to sign from those numbers.
 
 | Path | What is there |
 |---|---|
